@@ -36,3 +36,35 @@ func TestWriteProfile(t *testing.T) {
 		t.Fatal("serial inexistente deveria falhar")
 	}
 }
+
+func TestRemoteAnyEnabled(t *testing.T) {
+	cases := map[string]bool{
+		"_debug_logging=0\n_remote_admin=0\n_remote_any=1\n_share_printers=1\n": true,
+		"_debug_logging=0\n_remote_any=0\n":                                     false,
+		"":                                                                      false,
+	}
+	for in, want := range cases {
+		if got := remoteAnyEnabled(in); got != want {
+			t.Errorf("remoteAnyEnabled(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestDiscoveryOn(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "discovery-off")
+	if !discoveryOn(marker) {
+		t.Fatal("sem marcador a descoberta deve ficar ligada")
+	}
+	if err := os.WriteFile(marker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if discoveryOn(marker) {
+		t.Fatal("com marcador a descoberta deve ficar desligada")
+	}
+}
+
+func TestFriendlyName(t *testing.T) {
+	if friendlyName(0) != "PrintServer" || friendlyName(1) != "PrintServer 2" || friendlyName(2) != "PrintServer 3" {
+		t.Fatal("nomes inesperados")
+	}
+}

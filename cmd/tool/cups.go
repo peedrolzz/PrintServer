@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 
 	"github.com/printserver/printserver/pkg/config"
@@ -50,19 +51,44 @@ func cupsSync() error {
 		}
 	}
 
-	for q, p := range want {
+	shared := discoveryOn(discoveryMarker())
+	for i, q := range sortedKeys(want) {
+		p := want[q]
 		uri := deviceURI(p)
-		ppd := printprofile.PPDPath(printprofile.Effective(p.Profile, p.Manufacturer, p.Model, p.USBID))
-		if err := ensureQueue(q, uri, ppd, existing[q], readDeviceURI(q), readQueuePPD(q)); err != nil {
+		ppd := printprofile.PPDPath(printprofile.EffectiveWith(p.Profile, p.Commands, p.Manufacturer, p.Model, p.USBID))
+		if err := ensureQueue(q, friendlyName(i), shared, uri, ppd, existing[q], readDeviceURI(q), readQueuePPD(q)); err != nil {
+			return err
+		}
+		if err := applyQueueMeta(q, friendlyName(i), shared); err != nil {
 			return err
 		}
 	}
 
 	// Permitir que outras máquinas da rede enviem trabalhos para a fila.
+	return ensureRemoteAny()
+}
+
+// ensureRemoteAny liga o IPP para a rede só quando ainda não está ligado.
+// "cupsctl --remote-any" reescreve o cupsd.conf e reinicia o CUPS; fazer isso
+// a cada sincronização derrubaria um trabalho que estivesse sendo impresso.
+func ensureRemoteAny() error {
+	if out, err := exec.Command("/usr/sbin/cupsctl").Output(); err == nil && remoteAnyEnabled(string(out)) {
+		return nil
+	}
 	if out, err := exec.Command("/usr/sbin/cupsctl", "--remote-any").CombinedOutput(); err != nil {
 		return fmt.Errorf("liberar IPP: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// remoteAnyEnabled lê a saída de "cupsctl" sem argumentos.
+func remoteAnyEnabled(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == "_remote_any=1" {
+			return true
+		}
+	}
+	return false
 }
 
 // setPrintProfile grava o perfil escolhido no painel e já aplica a mudança
@@ -156,7 +182,7 @@ func readQueuePPD(queue string) []byte {
 	return b
 }
 
-func ensureQueue(queue, uri, ppd string, exists bool, currentURI string, currentPPD []byte) error {
+func ensureQueue(queue, name string, shared bool, uri, ppd string, exists bool, currentURI string, currentPPD []byte) error {
 	wantPPD, err := os.ReadFile(ppd)
 	if err != nil {
 		return fmt.Errorf("ler PPD %s: %w", ppd, err)
@@ -169,8 +195,10 @@ func ensureQueue(queue, uri, ppd string, exists bool, currentURI string, current
 			return fmt.Errorf("remover fila %s: %w: %s", queue, err, strings.TrimSpace(string(out)))
 		}
 	}
-	args := []string{"-p", queue, "-E", "-v", uri, "-P", ppd,
-		"-o", "printer-is-shared=true", "-o", "media=A4"}
+	// O nome e o compartilhamento já entram na criação: o CUPS só lê o nome
+	// do anúncio na primeira publicação da fila.
+	args := []string{"-p", queue, "-E", "-v", uri, "-P", ppd, "-D", name,
+		"-o", fmt.Sprintf("printer-is-shared=%t", shared), "-o", "media=A4"}
 	if out, err := exec.Command("/usr/sbin/lpadmin", args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("criar fila %s: %w: %s", queue, err, strings.TrimSpace(string(out)))
 	}
@@ -181,6 +209,51 @@ func ensureQueue(queue, uri, ppd string, exists bool, currentURI string, current
 		if out, err := exec.Command(cmd[0], cmd[1]).CombinedOutput(); err != nil {
 			return fmt.Errorf("%s %s: %w: %s", cmd[0], queue, err, strings.TrimSpace(string(out)))
 		}
+	}
+	return nil
+}
+
+// discoveryMarker é o arquivo que o painel cria para desligar a descoberta.
+func discoveryMarker() string {
+	if m := os.Getenv("PRINTBOX_DISCOVERY_OFF"); m != "" {
+		return m
+	}
+	return "/etc/printserver/discovery-off"
+}
+
+// discoveryOn devolve false somente quando o operador desligou "Aparecer na
+// rede". Sem o marcador, a impressora aparece sozinha.
+func discoveryOn(marker string) bool {
+	_, err := os.Stat(marker)
+	return err != nil
+}
+
+// friendlyName é o nome que aparece na lista de impressoras da rede. O CUPS
+// usa a descrição da fila como nome do anúncio DNS-SD.
+func friendlyName(index int) string {
+	if index == 0 {
+		return "PrintServer"
+	}
+	return fmt.Sprintf("PrintServer %d", index+1)
+}
+
+func sortedKeys(m map[string]config.Printer) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// applyQueueMeta define o nome visível e se a fila é compartilhada. É quem
+// liga e desliga o anúncio na rede: o CUPS só publica filas compartilhadas, e
+// já publica os campos completos (URF/AirPrint, Mopria) que iPhone, Android,
+// Mac, Windows e Linux esperam. Idempotente e sem reiniciar o CUPS.
+func applyQueueMeta(queue, name string, shared bool) error {
+	args := []string{"-p", queue, "-D", name, "-o", fmt.Sprintf("printer-is-shared=%t", shared)}
+	if out, err := exec.Command("/usr/sbin/lpadmin", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("ajustar fila %s: %w: %s", queue, err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

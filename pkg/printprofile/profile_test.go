@@ -62,3 +62,38 @@ func TestPPDPath(t *testing.T) {
 		t.Fatalf("caminho inesperado: %q", got)
 	}
 }
+
+func TestChooseWithCommands(t *testing.T) {
+	cases := []struct {
+		name, cmd, manufacturer, want string
+	}{
+		{"Ricoh PCL", "PDL,PCL,PJL", "RICOH", PCL},
+		{"HP LaserJet", "PJL,PCL,PCLXL,POSTSCRIPT", "HP", PCL},
+		{"só PCL 6", "PJL,PCLXL", "Generic", PCLXL},
+		{"PCL6 no nome", "PCL6", "Generic", PCLXL},
+		{"só PostScript", "POSTSCRIPT", "Generic", PostScript},
+		{"PS3", "PJL,PS3", "Generic", PostScript},
+		{"Epson ESC/P-R", "ESCPR1", "EPSON", Epson},
+		{"Samsung que fala PCL", "PJL,PCL", "SAMSUNG", PCL},
+		{"Samsung SPL", "SPL", "SAMSUNG", GDI},
+		{"GDI", "GDI", "Brother", GDI},
+		{"separador ponto e vírgula", "PJL;PCL", "Generic", PCL},
+		{"minúsculas", "pjl,pcl", "Generic", PCL},
+		{"vazio usa fabricante", "", "EPSON", Epson},
+		{"desconhecido usa fabricante", "FOO,BAR", "EPSON", Epson},
+	}
+	for _, c := range cases {
+		if got := ChooseWith(c.cmd, c.manufacturer, "", ""); got != c.want {
+			t.Errorf("%s: ChooseWith(%q,%q) = %q, want %q", c.name, c.cmd, c.manufacturer, got, c.want)
+		}
+	}
+}
+
+func TestEffectiveWithRespeitaPerfilSalvo(t *testing.T) {
+	if got := EffectiveWith(Epson, "PCL", "RICOH", "", ""); got != Epson {
+		t.Fatalf("perfil escolhido pelo operador deve vencer a detecção: %q", got)
+	}
+	if got := EffectiveWith("", "PCL", "EPSON", "", ""); got != PCL {
+		t.Fatalf("o que a impressora declara deve vencer o fabricante: %q", got)
+	}
+}

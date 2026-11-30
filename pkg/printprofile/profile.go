@@ -51,10 +51,21 @@ func Valid(name string) bool {
 	return false
 }
 
-// Choose faz a escolha inicial a partir dos dados que o udev consegue ler da
-// impressora. Na dúvida, PCL atende a maioria dos laserjets, incluindo Ricoh,
+// Choose faz a escolha inicial só com o que o udev sabe (fabricante, modelo e
+// ID USB). É a reserva para impressoras que não informam o conjunto de
+// comandos. Na dúvida, PCL atende a maioria dos laserjets, incluindo Ricoh,
 // HP, Kyocera, Lexmark, Brother e Canon.
 func Choose(manufacturer, model, usbID string) string {
+	return ChooseWith("", manufacturer, model, usbID)
+}
+
+// ChooseWith prefere o que a própria impressora declara no ID IEEE 1284
+// (campo CMD, por exemplo "PDL,PCL,PJL"). Só quando esse campo não ajuda é
+// que o fabricante entra como palpite.
+func ChooseWith(commands, manufacturer, model, usbID string) string {
+	if p := fromCommands(commands); p != "" {
+		return p
+	}
 	id := strings.ToUpper(manufacturer + " " + model + " " + usbID)
 
 	switch {
@@ -71,13 +82,57 @@ func Choose(manufacturer, model, usbID string) string {
 	}
 }
 
+// fromCommands traduz a lista CMD do ID IEEE 1284 em um perfil. A ordem
+// importa: PCL 5 é o mais simples e rápido de gerar na Pi, então ganha de
+// PCL XL e de PostScript quando a impressora aceita mais de um. Devolve vazio
+// quando não reconhece nada, para o chamador usar o palpite por fabricante.
+func fromCommands(commands string) string {
+	var pcl5, pclxl, ps, epson, gdi bool
+	for _, tok := range strings.FieldsFunc(strings.ToUpper(commands), func(r rune) bool {
+		return r == ',' || r == ';'
+	}) {
+		tok = strings.TrimSpace(tok)
+		switch {
+		case strings.Contains(tok, "PCLXL") || strings.Contains(tok, "PCL6") ||
+			strings.Contains(tok, "PCL 6") || strings.Contains(tok, "PXL"):
+			pclxl = true
+		case strings.HasPrefix(tok, "PCL"):
+			pcl5 = true
+		case strings.Contains(tok, "POSTSCRIPT") || tok == "PS" || tok == "PS2" || tok == "PS3":
+			ps = true
+		case strings.HasPrefix(tok, "ESCPR") || strings.HasPrefix(tok, "ESCP") || strings.HasPrefix(tok, "ESC/P"):
+			epson = true
+		case tok == "GDI" || strings.HasPrefix(tok, "SPL") || strings.HasPrefix(tok, "QPDL"):
+			gdi = true
+		}
+	}
+	switch {
+	case pcl5:
+		return PCL
+	case pclxl:
+		return PCLXL
+	case ps:
+		return PostScript
+	case epson:
+		return Epson
+	case gdi:
+		return GDI
+	}
+	return ""
+}
+
 // Effective devolve o perfil salvo quando ele é válido. Config antigas sem
 // perfil caem na escolha automática.
 func Effective(saved, manufacturer, model, usbID string) string {
+	return EffectiveWith(saved, "", manufacturer, model, usbID)
+}
+
+// EffectiveWith é Effective usando também o conjunto de comandos da impressora.
+func EffectiveWith(saved, commands, manufacturer, model, usbID string) string {
 	if Valid(saved) {
 		return saved
 	}
-	return Choose(manufacturer, model, usbID)
+	return ChooseWith(commands, manufacturer, model, usbID)
 }
 
 // QueueName gera o nome da fila CUPS a partir do serial. O nome é estável e

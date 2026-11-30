@@ -11,6 +11,13 @@ fi
 
 usermod -a -G lp,dialout printserver 2>/dev/null || true
 
+# Estado da máquina: criado vazio só na primeira instalação. Nunca vem no
+# pacote, para que um upgrade não pergunte nem apague as impressoras pareadas.
+if [ ! -f /etc/printserver/printers.json ]; then
+    printf '{\n  "printers": [],\n  "config_revision": 0\n}\n' > /etc/printserver/printers.json
+    chmod 0644 /etc/printserver/printers.json
+fi
+
 if [ ! -f /etc/printserver/device.json ]; then
     : > /etc/printserver/firstboot.flag
     chmod 0644 /etc/printserver/firstboot.flag

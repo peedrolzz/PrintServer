@@ -6,11 +6,12 @@ sem aplicativo, sem portal de fornecedor e sem dependências externas.
 
 ## O que faz
 
-- Publica as impressoras USB conectadas na Pi por IPP e nas portas TCP
-  `9100`-`9199`. Na rede, a fila de PDF aparece como **PrintServer** e a porta
-  legada como **PrintServer USB**. O PDF é convertido na Pi; a máquina do
-  usuário só envia o arquivo. Por padrão, qualquer máquina da mesma rede pode
-  imprimir. O modo com token é opcional.
+- Publica as impressoras USB conectadas na Pi por IPP, que aparece na rede
+  como **PrintServer** (AirPrint no iPhone e Mac, Mopria no Android, e IPP
+  no Windows e no Linux). O PDF é convertido na Pi; a máquina do usuário só
+  envia o arquivo. A porta TCP `9100`-`9199` continua disponível para quem
+  envia trabalhos já convertidos, sem ser anunciada. Por padrão, qualquer
+  máquina da mesma rede pode imprimir. O modo com token é opcional.
 - Serve um painel HTTPS simples para configuração. A senha inicial é
   `printserver` e deve ser trocada no primeiro acesso.
 - Sobe um hotspot WiFi chamado `PrintServer-XXXX` para configurar o
@@ -25,9 +26,9 @@ sem aplicativo, sem portal de fornecedor e sem dependências externas.
 |---|---|
 | `printserver-portal` | Painel HTTPS na porta 443, com ajudante HTTP na 80 para o portal cativo. Faz login, WiFi, teste de impressão, senhas, diagnóstico e reinício. |
 | `printserver-bridge` | TCP 9100-9199. Por padrão escreve direto em `/dev/printserver/by-serial/<serial>`; se o modo com token estiver ativo, exige um handshake HMAC antes de aceitar dados. |
-| `printserver-discover` | Serviço pontual acionado pela udev quando uma impressora USB é conectada. Atualiza `printers.json`, cria a fila CUPS e publica os anúncios na rede. |
+| `printserver-discover` | Serviço pontual acionado pela udev quando uma impressora USB é conectada. Lê o ID da impressora, atualiza `printers.json` e cria a fila CUPS. |
 | `printserver-helper` | Serviço root com socket Unix e lista fixa de ações permitidas, como reiniciar serviços e trocar o modo da impressão. |
-| `printserver-tool` | Comandos do primeiro boot e `cups-sync`, que ajusta as filas CUPS conforme as impressoras conectadas. |
+| `printserver-tool` | Comandos do primeiro boot e `cups-sync`, que ajusta as filas CUPS (nome, perfil e compartilhamento) conforme as impressoras conectadas. |
 
 Portal e bridge rodam como o usuário sem privilégios `printserver`.
 Helper, watchdog, descoberta USB e serviços de boot e rede rodam como `root`
@@ -67,11 +68,14 @@ durante a configuração.
 
 ### 3. Impressão na rede
 
-Por padrão a impressora **aparece automaticamente na rede**: o serviço publica
-um anúncio mDNS `_pdl-datastream._tcp` com a porta de cada impressora ativa.
-Se quiser deixar só a configuração manual, abra o painel em **Impressão →
-Aparecer na rede → Desligar**. Para voltar a anunciar, toque em **Ligar**.
-Sem o marcador `discovery-off` a descoberta fica ligada, que é o padrão.
+Por padrão a impressora **aparece automaticamente na rede**, tanto por cabo
+quanto por WiFi: o CUPS da Pi anuncia a fila por mDNS com os dados que iPhone,
+Mac, Android, Windows e Linux esperam (AirPrint, Mopria e IPP). Basta escolher
+**PrintServer** na lista de impressoras. Se quiser deixar só a configuração
+manual, abra o painel em **Impressão → Aparecer na rede → Desligar**: a fila
+deixa de ser compartilhada e some da lista. Para voltar a anunciar, toque em
+**Ligar**. Sem o marcador `discovery-off` a descoberta fica ligada, que é o
+padrão.
 
 O PDF é convertido na própria Pi. Não é preciso instalar driver, criar fila
 local nem converter o arquivo no computador. A Pi publica cada impressora por
@@ -80,8 +84,8 @@ IPP (`_ipp._tcp`) e mantém a porta `9100` para quem já envia trabalhos crus.
 Para imprimir:
 
 1. Na lista de impressoras da rede, escolha **PrintServer**. Essa é a fila
-   IPP. Não escolha **PrintServer USB**: essa é a porta `9100` legada e espera
-   dados já convertidos, não um PDF.
+   IPP. A porta `9100` não é anunciada porque espera dados já convertidos,
+   não um PDF.
 2. Se preferir adicionar pelo endereço, ele aparece no painel em **Impressão →
    Driver da impressora**, no formato
    `http://printserver-XXXX.local:631/printers/ps-<serial>`.
@@ -92,7 +96,10 @@ ao bridge em `127.0.0.1:9100`. O bridge continua sendo o único processo que
 escreve na USB. A conversão acontece no aparelho, então qualquer sistema que
 saiba imprimir por IPP funciona, sem download e sem configuração de driver.
 
-A escolha do filtro é automática, a partir da identificação USB da impressora:
+A escolha do filtro é automática. A Pi lê o ID IEEE 1284 que a própria
+impressora informa pela USB (campo `CMD`, por exemplo `PDL,PCL,PJL`) e usa as
+linguagens que ela declara aceitar, na ordem PCL, PCL XL, PostScript, ESC/P e
+GDI. Só quando a impressora não informa nada é que o fabricante vira palpite:
 
 | Perfil | Filtro | Quando Costuma Aplicar |
 |---|---|---|
@@ -109,6 +116,10 @@ Nada muda no computador que envia o PDF.
 Os perfis cobrem a maioria dos laserjets. A validação no papel foi feita com
 uma Ricoh SP 310 no perfil PCL; os demais filtros geraram saída nos testes
 locais e podem precisar de ajuste em modelos específicos.
+
+A área imprimível dos perfis é conservadora (4 mm de margem em todos os lados,
+o padrão PCL), para que nenhuma impressora corte a borda da página. O
+conteúdo é reduzido para caber nessa área.
 
 A impressora pode demorar alguns segundos para acordar. Trabalhos enviados
 nesse intervalo saem depois, geralmente juntos.

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"html"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -20,12 +19,11 @@ import (
 )
 
 const (
-	defaultConfig    = "/etc/printserver/printers.json"
-	defaultAvahiDir  = "/etc/avahi/services"
-	avahiFile        = "printserver.service"
-	defaultOffMarker = "/etc/printserver/discovery-off"
-	portStart        = 9100
-	portEnd          = 9199
+	defaultConfig   = "/etc/printserver/printers.json"
+	defaultAvahiDir = "/etc/avahi/services"
+	avahiFile       = "printserver.service"
+	portStart       = 9100
+	portEnd         = 9199
 )
 
 var serialRE = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,150}$`)
@@ -33,7 +31,6 @@ var serialRE = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,150}$`)
 func main() {
 	cfgPath := flag.String("config", envOr("PRINTBOX_PRINTERS", defaultConfig), "printers.json path")
 	avahiDir := flag.String("avahi-dir", envOr("PRINTBOX_AVAHI_DIR", defaultAvahiDir), "avahi services directory")
-	offMarker := flag.String("discovery-off", envOr("PRINTBOX_DISCOVERY_OFF", defaultOffMarker), "marker that disables automatic discovery")
 	noRestart := flag.Bool("no-restart", false, "do not signal bridge to reload")
 	showVer := flag.Bool("version", false, "print version")
 	flag.Parse()
@@ -69,10 +66,8 @@ func main() {
 		log.Info("discover: no changes")
 	}
 
-	// Publicar mesmo sem mudança: o arquivo pode ter sido apagado ou a
-	// descoberta automática pode ter sido reativada desde o boot anterior.
-	if err := publishAvahi(cfg, *avahiDir, discoveryEnabled(*offMarker)); err != nil {
-		log.Warn("discover: publish avahi failed", "err", err)
+	if err := removeLegacyAvahi(*avahiDir); err != nil {
+		log.Warn("discover: remove legacy avahi file failed", "err", err)
 	}
 
 	// A fila CUPS vive na Pi. Sincronizar em toda execução também recupera
@@ -88,100 +83,16 @@ func main() {
 	}
 }
 
-// discoveryEnabled devolve false somente quando o operador desligou a
-// descoberta automática no painel. Sem marcador, a impressora aparece na rede.
-func discoveryEnabled(marker string) bool {
-	_, err := os.Stat(marker)
-	return err != nil
-}
-
-// publishAvahi anuncia cada impressora ativa de duas formas: a porta 9100
-// legada, para quem já envia trabalhos crus, e a fila IPP do CUPS, para quem
-// quer imprimir um PDF sem instalar driver. Quando desligado, remove os
-// anúncios para que só a configuração manual continue funcionando.
-func publishAvahi(cfg *config.Printers, dir string, enabled bool) error {
-	path := filepath.Join(dir, avahiFile)
-	if !enabled {
-		err := os.Remove(path)
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-
-	var b strings.Builder
-	b.WriteString("<?xml version=\"1.0\" standalone='no'?>\n")
-	b.WriteString("<!DOCTYPE service-group SYSTEM \"avahi-service.dtd\">\n")
-	b.WriteString("<service-group>\n")
-	b.WriteString("  <name>PrintServer</name>\n")
-	visible := 0
-	for _, p := range cfg.Printers {
-		if !p.Enabled {
-			continue
-		}
-		visible++
-		// O IPP aparece como PrintServer. A porta 9100 é legada e recebe
-		// o sufixo USB para não ser confundida com a fila que aceita PDF.
-		// A fila CUPS continua com o nome estável por serial no rp=.
-		friendly := "PrintServer"
-		if visible > 1 {
-			friendly = fmt.Sprintf("PrintServer %d", visible)
-		}
-		queue := printprofile.QueueName(p.SerialNumber)
-		usb := fmt.Sprintf("MFG:%s;MDL:%s;DES:%s;CMD:PCL",
-			avahiText(p.Manufacturer), avahiText(p.Model), avahiText(p.Name))
-
-		fmt.Fprintf(&b, "  <service>\n")
-		fmt.Fprintf(&b, "    <name>%s USB</name>\n", avahiText(friendly))
-		b.WriteString("    <type>_pdl-datastream._tcp</type>\n")
-		fmt.Fprintf(&b, "    <port>%d</port>\n", p.TCPPort)
-		fmt.Fprintf(&b, "    <txt-record>ty=%s</txt-record>\n", avahiText(p.Name))
-		fmt.Fprintf(&b, "    <txt-record>usb=%s</txt-record>\n", usb)
-		b.WriteString("  </service>\n")
-
-		fmt.Fprintf(&b, "  <service>\n")
-		fmt.Fprintf(&b, "    <name>%s</name>\n", avahiText(friendly))
-		b.WriteString("    <type>_ipp._tcp</type>\n")
-		b.WriteString("    <port>631</port>\n")
-		fmt.Fprintf(&b, "    <txt-record>rp=printers/%s</txt-record>\n", queue)
-		fmt.Fprintf(&b, "    <txt-record>ty=%s</txt-record>\n", avahiText(p.Name))
-		b.WriteString("    <txt-record>pdl=application/pdf,application/vnd.cups-raster</txt-record>\n")
-		fmt.Fprintf(&b, "    <txt-record>usb=%s</txt-record>\n", usb)
-		b.WriteString("    <txt-record>priority=50</txt-record>\n")
-		b.WriteString("  </service>\n")
-	}
-	b.WriteString("</service-group>\n")
-
-	tmp := fmt.Sprintf("%s.tmp.%d", path, os.Getpid())
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+// removeLegacyAvahi apaga o arquivo de anúncio manual das versões antigas.
+// Ele era inválido para o avahi (<name> dentro de <service>) e nunca foi
+// carregado. Quem anuncia a impressora agora é o próprio CUPS, que publica
+// os campos completos de AirPrint e Mopria; ver cmd/tool/cups.go.
+func removeLegacyAvahi(dir string) error {
+	err := os.Remove(filepath.Join(dir, avahiFile))
+	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	return nil
-}
-
-// avahiText mantém os campos TXT em ASCII seguro, sem ';' que quebraria o
-// formato usb= e sem caracteres de controle.
-func avahiText(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r >= 0x20 && r <= 0x7e && r != ';' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte(' ')
-		}
-	}
-	v := b.String()
-	if len(v) > 120 {
-		v = v[:120]
-	}
-	return html.EscapeString(v)
 }
 
 func envOr(k, def string) string {
@@ -196,6 +107,7 @@ type usbDevice struct {
 	Manufacturer string
 	Model        string
 	USBID        string
+	Commands     string
 	Serial       string
 	DevicePath   string
 }
@@ -257,7 +169,28 @@ func readUdevProps(path string) (usbDevice, bool) {
 		d.Name = "Impressora USB " + d.Serial
 	}
 	d.DevicePath = "/dev/printserver/by-serial/" + d.Serial
+	d.Commands = readCommands(filepath.Base(path))
 	return d, true
+}
+
+// readCommands lê o ID IEEE 1284 que o driver usblp expõe e devolve o campo
+// CMD (as linguagens que a impressora aceita). Vazio se não estiver disponível.
+func readCommands(lp string) string {
+	b, err := os.ReadFile("/sys/class/usbmisc/" + lp + "/device/ieee1284_id")
+	if err != nil {
+		return ""
+	}
+	return parseCommands(string(b))
+}
+
+func parseCommands(id string) string {
+	for _, f := range strings.Split(id, ";") {
+		k, v, ok := strings.Cut(strings.TrimSpace(f), ":")
+		if ok && (strings.EqualFold(k, "CMD") || strings.EqualFold(k, "COMMAND SET")) {
+			return sanitize(v, 120)
+		}
+	}
+	return ""
 }
 
 func sanitize(s string, max int) string {
@@ -285,6 +218,7 @@ func mergeConfig(cfg *config.Printers, devs []usbDevice, log *slog.Logger) bool 
 			old.Manufacturer = d.Manufacturer
 			old.Model = d.Model
 			old.USBID = d.USBID
+			old.Commands = d.Commands
 			old.DevicePath = d.DevicePath
 			if !equal(cfg.Printers[idx], old) {
 				cfg.Printers[idx] = old
@@ -303,11 +237,12 @@ func mergeConfig(cfg *config.Printers, devs []usbDevice, log *slog.Logger) bool 
 			Manufacturer: d.Manufacturer,
 			Model:        d.Model,
 			USBID:        d.USBID,
+			Commands:     d.Commands,
 			SerialNumber: d.Serial,
 			DevicePath:   d.DevicePath,
 			TCPPort:      port,
 			Enabled:      true,
-			Profile:      printprofile.Choose(d.Manufacturer, d.Model, d.USBID),
+			Profile:      printprofile.ChooseWith(d.Commands, d.Manufacturer, d.Model, d.USBID),
 		})
 		changed = true
 	}

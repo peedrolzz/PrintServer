@@ -34,9 +34,9 @@
 *CloseUI: *PageRegion
 
 *DefaultImageableArea: A4
-*ImageableArea A4/A4:         "0 0 595 842"
-*ImageableArea Letter/Letter: "0 0 612 792"
-*ImageableArea Legal/Legal:   "10 10 602 998"
+*ImageableArea A4/A4:         "12 12 583 830"
+*ImageableArea Letter/Letter: "12 12 600 780"
+*ImageableArea Legal/Legal:   "12 12 600 996"
 
 *DefaultPaperDimension: A4
 *PaperDimension A4/A4:         "595 842"

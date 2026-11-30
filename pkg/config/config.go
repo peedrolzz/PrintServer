@@ -60,6 +60,9 @@ type Printer struct {
 	Manufacturer string `json:"manufacturer,omitempty"`
 	Model        string `json:"model,omitempty"`
 	USBID        string `json:"usb_id,omitempty"`
+	// Commands é o campo CMD do ID IEEE 1284 da impressora (ex.: "PDL,PCL,PJL").
+	// Diz que linguagens ela aceita de verdade e guia a escolha do perfil.
+	Commands     string `json:"commands,omitempty"`
 	SerialNumber string `json:"serial_number"`
 	DevicePath   string `json:"device_path"`
 	TCPPort      int    `json:"tcp_port"`
@@ -127,7 +130,7 @@ func (p *Printers) Validate() error {
 		if pr.Profile != "" && !printprofile.Valid(pr.Profile) {
 			return fmt.Errorf("printers[%d]: invalid profile %q", i, pr.Profile)
 		}
-		for _, s := range []string{pr.Name, pr.Manufacturer, pr.Model, pr.USBID, pr.Profile} {
+		for _, s := range []string{pr.Name, pr.Manufacturer, pr.Model, pr.USBID, pr.Commands, pr.Profile} {
 			if strings.ContainsRune(s, 0) {
 				return fmt.Errorf("printers[%d]: null byte in string", i)
 			}

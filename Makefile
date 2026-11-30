@@ -3,7 +3,7 @@
 # Default target: cross-compiled arm64 binaries ready for Raspberry Pi 3B+.
 # `make deb` packages them into a .deb that drops cleanly into the imager.
 
-VERSION ?= 0.3.0
+VERSION ?= 0.3.1
 COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo manual)
 DATE    := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w \
@@ -88,12 +88,13 @@ deb: all
 	install -m 0644 udev/90-printserver.rules                  $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/udev/rules.d/
 	install -m 0755 scripts/deb-postinst $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/postinst
 	install -m 0755 scripts/deb-postrm   $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/postrm
-	printf '{\n  "printers": [],\n  "config_revision": 0\n}\n' > $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/printserver/printers.json
-	chmod 0644 $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/printserver/printers.json
+	# printers.json é estado da máquina (impressoras e portas), não configuração:
+	# o pacote não o entrega. O postinst cria um vazio só se ainda não existir,
+	# assim um upgrade nunca pergunta nem sobrescreve nada.
 	install -m 0644 config/nftables.conf $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/printserver/nftables.conf
-	# Estes dois arquivos são configurados na Pi. Sem conffiles o dpkg
-	# sobrescreve a lista de impressoras e as regras locais em cada upgrade.
-	printf '/etc/printserver/printers.json\n/etc/printserver/nftables.conf\n' > $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/conffiles
+	# As regras locais de firewall são configuradas na Pi. Sem conffiles o dpkg
+	# as sobrescreve em cada upgrade.
+	printf '/etc/printserver/nftables.conf\n' > $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/conffiles
 	# NOTE: firstboot.flag is created by the postinst only on FRESH installs,
 	# not on upgrades, so cloned SDs still boot with per-device credentials
 	# but upgrading an already provisioned Pi does NOT re-run firstboot.

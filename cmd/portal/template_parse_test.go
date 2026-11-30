@@ -38,3 +38,20 @@ func TestEveryPostFormCarriesCSRF(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBaseHasPrinterIcon(t *testing.T) {
+	b, err := fs.ReadFile(tplFS, "templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if !strings.Contains(s, `rel="icon" type="image/svg+xml" href="data:image/svg+xml,`) {
+		t.Error("favicon SVG ausente no <head>")
+	}
+	if strings.Contains(s, `href="data:,"`) {
+		t.Error("favicon vazio ainda presente")
+	}
+	if !strings.Contains(s, `class="logo"`) {
+		t.Error("logo ausente no cabeçalho")
+	}
+}
