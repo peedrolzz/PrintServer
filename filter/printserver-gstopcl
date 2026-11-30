@@ -1,0 +1,35 @@
+#!/bin/sh
+# printserver-gstopcl - PDF para PCL 5 comprimido (Ghostscript, driver ljet4).
+#
+# Filtro do CUPS: job-id user title copies options [file]
+#
+# O rastertohp do cups-filters manda cada linha da pagina sem compressao.
+# Impressoras com pouca memoria processam isso devagar: uma Ricoh SP 310 levou
+# mais de 200 s por pagina a 600 dpi. O ljet4 usa compressao de linha do PCL 5
+# (modo 2), entendida por qualquer impressora PCL 5, e reduz a pagina de MB para
+# poucos KB. A area imprimivel ja foi aplicada pelo pdftopdf antes deste filtro.
+
+echo "DEBUG: printserver-gstopcl argv[$#] = $@" >&2
+
+if [ $# -lt 5 ] || [ $# -gt 6 ]; then
+    echo "ERROR: printserver-gstopcl job-id user title copies options [file]" >&2
+    exit 1
+fi
+
+if [ -n "$6" ]; then
+    exec <"$6"
+fi
+
+RES=300
+PAPER=a4
+case " $5 " in
+    *" Resolution=600dpi "*|*" Resolution=1200dpi "*) RES=600 ;;
+esac
+case " $5 " in
+    *" PageSize=Letter "*|*" media=Letter "*|*" media=na_letter_8.5x11in "*) PAPER=letter ;;
+    *" PageSize=Legal "*|*" media=Legal "*|*" media=na_legal_8.5x14in "*) PAPER=legal ;;
+esac
+
+exec gs -q -dBATCH -dNOPAUSE -dSAFER -sDEVICE=ljet4 -r"$RES" \
+    -sPAPERSIZE="$PAPER" -dFIXEDMEDIA -dPDFFitPage \
+    -sOutputFile=- -

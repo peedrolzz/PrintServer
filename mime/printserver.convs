@@ -1,0 +1,3 @@
+# PrintServer: PDF para PDF ajustado a area imprimivel.
+# Custo 0 vence o pdftopdf (66), entao vale para todos os trabalhos em PDF.
+application/pdf application/vnd.cups-pdf 0 printserver-fitpdf

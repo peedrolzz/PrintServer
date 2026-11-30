@@ -98,28 +98,39 @@ saiba imprimir por IPP funciona, sem download e sem configuração de driver.
 
 A escolha do filtro é automática. A Pi lê o ID IEEE 1284 que a própria
 impressora informa pela USB (campo `CMD`, por exemplo `PDL,PCL,PJL`) e usa as
-linguagens que ela declara aceitar, na ordem PCL, PCL XL, PostScript, ESC/P e
-GDI. Só quando a impressora não informa nada é que o fabricante vira palpite:
+linguagens que ela declara aceitar. Só quando a impressora não informa nada é
+que o fabricante vira palpite.
 
-| Perfil | Filtro | Quando Costuma Aplicar |
+| Perfil | Filtro | Quando aplica |
 |---|---|---|
-| PCL | `rastertohp` | Padrão. Ricoh, HP, Kyocera, Lexmark, Brother, Canon e a maioria dos laserjets. |
-| PCL XL | `rastertopclx` | Impressoras que só aceitam PCL 6. |
+| PCL 5 (padrão) | `printserver-gstopcl` (Ghostscript `ljet4`) | Qualquer impressora que declare `PCL`: a maioria dos laserjets (Ricoh, HP, Kyocera, Lexmark, Brother, Canon). Página comprimida, em 1 bit, com texto, vetor e imagem. |
+| PCL XL | `gstopxl` (Ghostscript) | Só quando é a única variante de PCL que a impressora declara. Mais rápido, mas **pode falhar com imagens**: o Ghostscript manda imagem em 8 bits e uma Ricoh SP 310 descarta a página inteira sem avisar. |
 | PostScript | `rastertops` | Impressoras com PostScript. |
 | ESC/P | `rastertoepson` | Epson e compatíveis. |
 | GDI | `rastertosag-gdi` | Samsung GDI. |
+
+A velocidade em PCL 5 depende da página: uma Ricoh SP 310 gasta ~19 ms por
+linha de raster que não esteja em branco. Uma página de texto leva poucos
+segundos, e uma página que ocupa todas as linhas (uma moldura de borda a
+borda, por exemplo) leva cerca de 1 minuto. Linhas em branco são puladas.
 
 Se a escolha automática não funcionar, abra **Impressão → Driver da
 impressora**, troque o perfil e toque em **Salvar**. A fila é recriada na hora.
 Nada muda no computador que envia o PDF.
 
 Os perfis cobrem a maioria dos laserjets. A validação no papel foi feita com
-uma Ricoh SP 310 no perfil PCL; os demais filtros geraram saída nos testes
-locais e podem precisar de ajuste em modelos específicos.
+uma Ricoh SP 310 no perfil PCL 5 (texto, vetor e imagem); o PCL XL só imprimiu texto e vetor, e PostScript, ESC/P e GDI geraram
+saída nos testes locais e podem precisar de ajuste em modelos específicos.
 
-A área imprimível dos perfis é conservadora (4 mm de margem em todos os lados,
-o padrão PCL), para que nenhuma impressora corte a borda da página. O
-conteúdo é reduzido para caber nessa área.
+A área imprimível dos perfis é conservadora (6,35 mm, ou 0,25", de margem em
+todos os lados) e é a única definição de margem: fica no PPD. Todo PDF é
+reduzido para caber nessa área (`printserver-fitpdf`, que substitui o
+`pdftopdf` do CUPS), então nada fica na zona que a impressora não alcança. Numa
+Ricoh SP 310 o limite físico de baixo mede cerca de 5,5 mm, e uma moldura de
+borda a borda saía cortada sem esse ajuste. O custo é uma redução de cerca de
+6% na página. Quando o cliente escolhe `print-scaling=none` (tamanho real) ou
+`fill`, a escolha dele é respeitada. A resolução padrão é 300 dpi, e 600 e
+1200 dpi continuam disponíveis.
 
 A impressora pode demorar alguns segundos para acordar. Trabalhos enviados
 nesse intervalo saem depois, geralmente juntos.
@@ -229,6 +240,8 @@ scripts/          primeiro boot, rede, WiFi, watchdog, recuperação, auditoria
 systemd/          serviços e timers
 config/           regras padrão de nftables
 ppd/              perfis de driver instalados no CUPS da Pi
+filter/           filtros do CUPS (PDF ajustado à área imprimível, PDF para PCL 5)
+mime/             conversão do CUPS que coloca o ajuste no lugar do pdftopdf
 udev/             regras para impressoras USB
 ```
 

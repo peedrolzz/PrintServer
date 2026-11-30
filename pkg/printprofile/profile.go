@@ -25,8 +25,8 @@ type Option struct {
 }
 
 var options = []Option{
-	{PCL, "PCL (padrão)"},
-	{PCLXL, "PCL XL"},
+	{PCL, "PCL 5 (padrão)"},
+	{PCLXL, "PCL XL (rápido, pode falhar com imagens)"},
 	{PostScript, "PostScript"},
 	{Epson, "ESC/P (Epson)"},
 	{GDI, "GDI (Samsung)"},
@@ -82,12 +82,16 @@ func ChooseWith(commands, manufacturer, model, usbID string) string {
 	}
 }
 
-// fromCommands traduz a lista CMD do ID IEEE 1284 em um perfil. A ordem
-// importa: PCL 5 é o mais simples e rápido de gerar na Pi, então ganha de
-// PCL XL e de PostScript quando a impressora aceita mais de um. Devolve vazio
+// fromCommands traduz a lista CMD do ID IEEE 1284 em um perfil. Devolve vazio
 // quando não reconhece nada, para o chamador usar o palpite por fabricante.
+//
+// PCL 5 é o padrão para tudo que declara PCL: o Ghostscript (ljet4) o gera
+// comprimido e em 1 bit, e ele imprime texto, vetor e imagem em qualquer
+// impressora PCL. PCL XL só é escolhido quando é a única variante de PCL que a
+// impressora declara. Ele é mais rápido, mas o pxlmono do Ghostscript manda
+// imagens em 8 bits, e uma Ricoh SP 310 descarta sem aviso a página inteira.
 func fromCommands(commands string) string {
-	var pcl5, pclxl, ps, epson, gdi bool
+	var xl, pcl5, ps, epson, gdi bool
 	for _, tok := range strings.FieldsFunc(strings.ToUpper(commands), func(r rune) bool {
 		return r == ',' || r == ';'
 	}) {
@@ -95,7 +99,7 @@ func fromCommands(commands string) string {
 		switch {
 		case strings.Contains(tok, "PCLXL") || strings.Contains(tok, "PCL6") ||
 			strings.Contains(tok, "PCL 6") || strings.Contains(tok, "PXL"):
-			pclxl = true
+			xl = true
 		case strings.HasPrefix(tok, "PCL"):
 			pcl5 = true
 		case strings.Contains(tok, "POSTSCRIPT") || tok == "PS" || tok == "PS2" || tok == "PS3":
@@ -109,7 +113,7 @@ func fromCommands(commands string) string {
 	switch {
 	case pcl5:
 		return PCL
-	case pclxl:
+	case xl:
 		return PCLXL
 	case ps:
 		return PostScript

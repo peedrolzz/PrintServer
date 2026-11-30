@@ -67,9 +67,11 @@ func TestChooseWithCommands(t *testing.T) {
 	cases := []struct {
 		name, cmd, manufacturer, want string
 	}{
-		{"Ricoh PCL", "PDL,PCL,PJL", "RICOH", PCL},
+		{"Ricoh só declara PCL", "PDL,PCL,PJL", "RICOH", PCL},
+		{"PCL 5 explícito", "PJL,PCL5E", "Generic", PCL},
+		{"PCL 5 e PCL XL", "PJL,PCL5E,PCLXL", "Generic", PCL},
 		{"HP LaserJet", "PJL,PCL,PCLXL,POSTSCRIPT", "HP", PCL},
-		{"só PCL 6", "PJL,PCLXL", "Generic", PCLXL},
+		{"só PCL XL declarado", "PJL,PCLXL", "Generic", PCLXL},
 		{"PCL6 no nome", "PCL6", "Generic", PCLXL},
 		{"só PostScript", "POSTSCRIPT", "Generic", PostScript},
 		{"PS3", "PJL,PS3", "Generic", PostScript},

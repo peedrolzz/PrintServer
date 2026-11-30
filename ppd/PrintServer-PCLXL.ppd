@@ -16,7 +16,7 @@
 *DefaultColorSpace: Gray
 *Throughput: "20"
 *cupsVersion: 2.0
-*cupsFilter: "application/vnd.cups-raster 0 rastertopclx"
+*cupsFilter: "application/vnd.cups-pdf 0 gstopxl"
 *cupsSNMPSupplies: False
 
 *OpenUI *PageSize/Paper Size: PickOne
@@ -34,9 +34,9 @@
 *CloseUI: *PageRegion
 
 *DefaultImageableArea: A4
-*ImageableArea A4/A4:         "12 12 583 830"
-*ImageableArea Letter/Letter: "12 12 600 780"
-*ImageableArea Legal/Legal:   "12 12 600 996"
+*ImageableArea A4/A4:         "18 18 577 824"
+*ImageableArea Letter/Letter: "18 18 594 774"
+*ImageableArea Legal/Legal:   "18 18 594 990"
 
 *DefaultPaperDimension: A4
 *PaperDimension A4/A4:         "595 842"
@@ -58,7 +58,8 @@
 *CloseUI: *Duplex
 
 *OpenUI *Resolution/Resolution: PickOne
-*DefaultResolution: 600dpi
+*DefaultResolution: 300dpi
+*Resolution 300dpi/300 DPI: "<</HWResolution[300 300]>>setpagedevice"
 *Resolution 600dpi/600 DPI: "<</HWResolution[600 600]>>setpagedevice"
 *Resolution 1200dpi/1200 DPI: "<</HWResolution[1200 600]>>setpagedevice"
 *CloseUI: *Resolution

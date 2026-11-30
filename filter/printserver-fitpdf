@@ -1,0 +1,36 @@
+#!/bin/sh
+# printserver-fitpdf - PDF para PDF pronto para a impressora (substitui o pdftopdf).
+#
+# Filtro do CUPS: job-id user title copies options [file]
+#
+# Faz o mesmo trabalho do pdftopdf (copias, intervalo de paginas, orientacao,
+# varias paginas por folha), com uma diferenca: sem escolha explicita do
+# usuario, o documento e reduzido para caber na area imprimivel do PPD.
+#
+# Por que: o pdftopdf do cups-filters so ajusta quando recebe "print-scaling=fit".
+# Ele nao ajusta com "auto" (o padrao do IPP, que muitos clientes mandam) nem
+# quando o cliente nao manda nada. Sem ajuste, o que estiver perto da borda cai
+# na zona que a impressora nao consegue imprimir e a moldura de uma pagina
+# cheia sai cortada. Medido numa Ricoh SP 310: o limite fisico de baixo e ~5,5 mm.
+#
+# "print-scaling=none" e "print-scaling=fill" continuam sendo respeitados.
+
+echo "DEBUG: printserver-fitpdf argv[$#] = $@" >&2
+
+if [ $# -lt 5 ] || [ $# -gt 6 ]; then
+    echo "ERROR: printserver-fitpdf job-id user title copies options [file]" >&2
+    exit 1
+fi
+
+OPTS="$5"
+case " $OPTS " in
+    *" print-scaling=none "*|*" print-scaling=fill "*|\
+    *" fit-to-page=false "*|*" fit-to-page=off "*|*" nofit-to-page "*|\
+    *" fitplot=false "*|*" fitplot=off "*|*" nofitplot "*)
+        ;; # o usuario escolheu: nao mexer
+    *)
+        OPTS="$OPTS print-scaling=fit"
+        ;;
+esac
+
+exec "${CUPS_SERVERBIN:-/usr/lib/cups}/filter/pdftopdf" "$1" "$2" "$3" "$4" "$OPTS" ${6:+"$6"}
