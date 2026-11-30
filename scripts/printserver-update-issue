@@ -16,8 +16,8 @@ SUFFIX="${SUFFIX,,}"
 ETH_IP="$(ip -4 -br addr show eth0 2>/dev/null | awk '{print $3}' | cut -d/ -f1)"
 SSID="$(grep -E '^ssid=' /etc/printserver/hostapd.conf 2>/dev/null | cut -d= -f2)"
 
-# Nunca colocar senhas no banner: ele é legível por todos e fica desatualizado
-# depois que o operador troca a credencial. O endereço estável é o mDNS.
+# Never put passwords in the banner: it is world-readable and goes stale once
+# the operator changes the credential. The stable address is the mDNS name.
 cat > /etc/issue <<EOF
 
   PrintServer
@@ -26,10 +26,10 @@ cat > /etc/issue <<EOF
   Hostname:    $HOSTNAME.local
 
   WiFi SSID:   $SSID
-  WiFi senha:  veja no painel
+  WiFi password: see the panel
   Panel URL:   https://printserver-${SUFFIX}.local
                https://${ETH_IP:-eth0-down} (ethernet)
-  Acesso ao painel: veja a tela de configuração inicial
+  Panel access: see the initial setup screen
 
 EOF
 chmod 0644 /etc/issue

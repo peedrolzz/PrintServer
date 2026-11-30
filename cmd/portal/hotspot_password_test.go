@@ -14,14 +14,14 @@ func TestWriteHotspotPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &app{hotspotPasswordPath: path}
-	if err := a.writeHotspotPassword("senha-nova-123"); err != nil {
+	if err := a.writeHotspotPassword("new-password-123"); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "senha-nova-123\n" {
+	if string(got) != "new-password-123\n" {
 		t.Fatalf("password file = %q", got)
 	}
 	st, err := os.Stat(path)
@@ -31,7 +31,7 @@ func TestWriteHotspotPassword(t *testing.T) {
 	if st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v, want 0600", st.Mode().Perm())
 	}
-	if err := a.writeHotspotPassword("com\nquebra"); err == nil {
+	if err := a.writeHotspotPassword("with\nbreak"); err == nil {
 		t.Fatal("newline must be rejected")
 	}
 	if _, err := os.Stat(path + ".tmp"); !os.IsNotExist(err) {

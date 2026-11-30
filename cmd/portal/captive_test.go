@@ -12,9 +12,9 @@ func TestCaptivePortalUsesStableHost(t *testing.T) {
 	for _, tc := range []struct {
 		name, host string
 	}{
-		{"sonda da apple", "captive.apple.com"},
+		{"Apple probe", "captive.apple.com"},
 		{"hotspot", "10.42.0.1"},
-		{"cliente", "172.16.113.75"},
+		{"client", "172.16.113.75"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "http://"+tc.host+"/hotspot-detect.html", nil)
@@ -25,7 +25,7 @@ func TestCaptivePortalUsesStableHost(t *testing.T) {
 			want := "https://printserver-f39f.local/"
 			if w.Code != http.StatusOK || !strings.Contains(body, want) ||
 				strings.Contains(body, tc.host) {
-				t.Fatalf("code=%d body=%q, queria 200 com %q", w.Code, body, want)
+				t.Fatalf("code=%d body=%q, want 200 with %q", w.Code, body, want)
 			}
 		})
 	}

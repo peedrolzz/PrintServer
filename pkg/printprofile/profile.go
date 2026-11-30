@@ -1,9 +1,10 @@
-// Package printprofile escolhe o filtro usado pelo CUPS para cada impressora.
+// Package printprofile picks the filter CUPS uses for each printer.
 //
-// A meta é atender a maioria das impressoras sem instalar nada na máquina de
-// quem imprime. O PDF é convertido na própria Pi; o perfil só diz qual
-// linguagem a impressora entende. Se a escolha automática errar, o operador
-// troca o perfil no painel, sem mexer no computador que envia o trabalho.
+// The goal is to serve most printers without installing anything on the
+// sender's machine. The PDF is converted on the Pi; the profile only says
+// which language the printer understands. If the automatic choice is wrong,
+// the operator changes the profile in the panel, without touching the
+// computer that sends the job.
 package printprofile
 
 import (
@@ -25,8 +26,8 @@ type Option struct {
 }
 
 var options = []Option{
-	{PCL, "PCL 5 (padrão)"},
-	{PCLXL, "PCL XL (rápido, pode falhar com imagens)"},
+	{PCL, "PCL 5 (default)"},
+	{PCLXL, "PCL XL (faster, may fail with images)"},
 	{PostScript, "PostScript"},
 	{Epson, "ESC/P (Epson)"},
 	{GDI, "GDI (Samsung)"},
@@ -34,14 +35,14 @@ var options = []Option{
 
 var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
 
-// Options devolve a lista ordenada para o seletor do painel.
+// Options returns the ordered list for the panel's selector.
 func Options() []Option {
 	out := make([]Option, len(options))
 	copy(out, options)
 	return out
 }
 
-// Valid diz se o perfil é um dos que o pacote sabe instalar.
+// Valid reports whether the profile is one the package can install.
 func Valid(name string) bool {
 	for _, o := range options {
 		if o.Name == name {
@@ -51,17 +52,17 @@ func Valid(name string) bool {
 	return false
 }
 
-// Choose faz a escolha inicial só com o que o udev sabe (fabricante, modelo e
-// ID USB). É a reserva para impressoras que não informam o conjunto de
-// comandos. Na dúvida, PCL atende a maioria dos laserjets, incluindo Ricoh,
-// HP, Kyocera, Lexmark, Brother e Canon.
+// Choose makes the initial pick using only what udev knows (manufacturer,
+// model and USB ID). It is the fallback for printers that do not report their
+// command set. When unsure, PCL works for most laser printers, including
+// Ricoh, HP, Kyocera, Lexmark, Brother and Canon.
 func Choose(manufacturer, model, usbID string) string {
 	return ChooseWith("", manufacturer, model, usbID)
 }
 
-// ChooseWith prefere o que a própria impressora declara no ID IEEE 1284
-// (campo CMD, por exemplo "PDL,PCL,PJL"). Só quando esse campo não ajuda é
-// que o fabricante entra como palpite.
+// ChooseWith prefers what the printer itself declares in its IEEE 1284 ID
+// (the CMD field, for example "PDL,PCL,PJL"). The manufacturer is only a
+// guess when that field does not help.
 func ChooseWith(commands, manufacturer, model, usbID string) string {
 	if p := fromCommands(commands); p != "" {
 		return p
@@ -82,14 +83,15 @@ func ChooseWith(commands, manufacturer, model, usbID string) string {
 	}
 }
 
-// fromCommands traduz a lista CMD do ID IEEE 1284 em um perfil. Devolve vazio
-// quando não reconhece nada, para o chamador usar o palpite por fabricante.
+// fromCommands translates the CMD list of the IEEE 1284 ID into a profile. It
+// returns empty when nothing is recognized, so the caller can fall back to the
+// manufacturer guess.
 //
-// PCL 5 é o padrão para tudo que declara PCL: o Ghostscript (ljet4) o gera
-// comprimido e em 1 bit, e ele imprime texto, vetor e imagem em qualquer
-// impressora PCL. PCL XL só é escolhido quando é a única variante de PCL que a
-// impressora declara. Ele é mais rápido, mas o pxlmono do Ghostscript manda
-// imagens em 8 bits, e uma Ricoh SP 310 descarta sem aviso a página inteira.
+// PCL 5 is the default for anything that declares PCL: Ghostscript (ljet4)
+// generates it compressed and at 1 bit, and it prints text, vectors and images
+// on any PCL printer. PCL XL is only chosen when it is the only PCL variant
+// the printer declares. It is faster, but Ghostscript's pxlmono sends 8-bit
+// images, and a Ricoh SP 310 silently discards the whole page.
 func fromCommands(commands string) string {
 	var xl, pcl5, ps, epson, gdi bool
 	for _, tok := range strings.FieldsFunc(strings.ToUpper(commands), func(r rune) bool {
@@ -125,13 +127,13 @@ func fromCommands(commands string) string {
 	return ""
 }
 
-// Effective devolve o perfil salvo quando ele é válido. Config antigas sem
-// perfil caem na escolha automática.
+// Effective returns the saved profile when it is valid. Old configs without a
+// profile fall back to the automatic choice.
 func Effective(saved, manufacturer, model, usbID string) string {
 	return EffectiveWith(saved, "", manufacturer, model, usbID)
 }
 
-// EffectiveWith é Effective usando também o conjunto de comandos da impressora.
+// EffectiveWith is Effective that also uses the printer's command set.
 func EffectiveWith(saved, commands, manufacturer, model, usbID string) string {
 	if Valid(saved) {
 		return saved
@@ -139,8 +141,8 @@ func EffectiveWith(saved, commands, manufacturer, model, usbID string) string {
 	return ChooseWith(commands, manufacturer, model, usbID)
 }
 
-// QueueName gera o nome da fila CUPS a partir do serial. O nome é estável e
-// seguro para lpadmin, avahi e URL IPP.
+// QueueName builds the CUPS queue name from the serial. The name is stable and
+// safe for lpadmin, avahi and IPP URLs.
 func QueueName(serial string) string {
 	s := strings.ToLower(serial)
 	s = strings.Map(func(r rune) rune {
@@ -173,7 +175,7 @@ func QueueName(serial string) string {
 	return "ps-" + s
 }
 
-// PPDPath aponta para o arquivo instalado junto com o pacote.
+// PPDPath points to the file installed with the package.
 func PPDPath(profile string) string {
 	return "/usr/share/ppd/printserver/PrintServer-" + strings.ToUpper(profile) + ".ppd"
 }

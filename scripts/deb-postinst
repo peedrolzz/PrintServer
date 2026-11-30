@@ -11,8 +11,8 @@ fi
 
 usermod -a -G lp,dialout printserver 2>/dev/null || true
 
-# Estado da máquina: criado vazio só na primeira instalação. Nunca vem no
-# pacote, para que um upgrade não pergunte nem apague as impressoras pareadas.
+# Machine state: created empty only on first install. It never ships in the
+# package, so an upgrade neither prompts nor wipes the paired printers.
 if [ ! -f /etc/printserver/printers.json ]; then
     printf '{\n  "printers": [],\n  "config_revision": 0\n}\n' > /etc/printserver/printers.json
     chmod 0644 /etc/printserver/printers.json
@@ -29,13 +29,13 @@ systemctl mask dnsmasq.service    2>/dev/null || true
 
 systemctl daemon-reload || true
 
-# O CUPS faz a conversão do PDF na Pi. O bridge continua sendo o único
-# processo que escreve na USB; a fila aponta para 127.0.0.1:9100.
+# CUPS converts the PDF on the Pi. The bridge remains the only process that
+# writes to the USB device; the queue points at 127.0.0.1:9100.
 systemctl enable cups.service 2>/dev/null || true
 systemctl start cups.service 2>/dev/null || true
-# O CUPS so le os filtros e conversoes (mime/*.convs) ao iniciar.
+# CUPS reads its filters and conversions (mime/*.convs) only at startup.
 systemctl restart cups.service 2>/dev/null || true
-# O padrão do Debian escuta só em localhost. A Pi precisa aceitar IPP da rede.
+# The Debian default listens on localhost only. The Pi must accept IPP from the network.
 cupsctl --remote-any 2>/dev/null || true
 /usr/bin/printserver-tool cups-sync >/dev/null 2>&1 || true
 

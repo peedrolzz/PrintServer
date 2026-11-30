@@ -25,8 +25,8 @@ if [[ "$MODE" == "client" && -f /etc/printserver/wifi-ssid ]]; then
         case "$c" in [A-Za-z0-9_-]) safe+="$c" ;; esac
     done
 
-    # O nmcli aceita id, uuid ou caminho. O nome do arquivo não é um id;
-    # usar o SSID gravado no perfil para não depender do autoconnect.
+    # nmcli accepts an id, uuid or path. The file name is not an id;
+    # use the SSID stored in the profile so this does not depend on autoconnect.
     UUID=""
     PROFILE="/etc/NetworkManager/system-connections/wifi-${safe}.nmconnection"
     if [[ -f "$PROFILE" ]]; then

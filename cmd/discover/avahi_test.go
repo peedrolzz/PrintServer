@@ -16,11 +16,11 @@ func TestRemoveLegacyAvahi(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("arquivo antigo deveria ter sido removido: %v", err)
+		t.Fatalf("old file should have been removed: %v", err)
 	}
-	// Sem arquivo não é erro: roda a cada execução do discover.
+	// A missing file is not an error: this runs on every discover execution.
 	if err := removeLegacyAvahi(dir); err != nil {
-		t.Fatalf("remoção repetida não pode falhar: %v", err)
+		t.Fatalf("repeated removal must not fail: %v", err)
 	}
 }
 

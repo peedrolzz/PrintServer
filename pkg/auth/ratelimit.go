@@ -77,8 +77,9 @@ func hostKey(addr string) string {
 	return host
 }
 
-// PeerKey devolve só o IP do cliente. Com IPv6, dividir no primeiro ":" também
-// separaria o IP da porta e cada conexão ganharia uma chave diferente.
+// PeerKey returns only the client IP. Keeping the port would give every
+// connection its own key, and with IPv6 a naive split on the first ":" would
+// cut the address itself.
 func PeerKey(addr net.Addr) string {
 	return hostKey(addr.String())
 }

@@ -48,8 +48,8 @@ func main() {
 
 	cfg, err := config.LoadPrinters(*cfgPath)
 	if err != nil {
-		// Nunca substituir uma config corrompida por uma vazia: isso apagaria
-		// serial e porta das impressoras já pareadas após uma queda de energia.
+		// Never replace a corrupted config with an empty one: that would erase
+		// the serial and port of already paired printers after a power loss.
 		log.Error("discover: existing config invalid, refusing to overwrite", "err", err)
 		os.Exit(1)
 	}
@@ -70,8 +70,8 @@ func main() {
 		log.Warn("discover: remove legacy avahi file failed", "err", err)
 	}
 
-	// A fila CUPS vive na Pi. Sincronizar em toda execução também recupera
-	// filas apagadas por uma atualização ou por uma queda de energia.
+	// The CUPS queue lives on the Pi. Syncing on every run also restores
+	// queues removed by an update or a power loss.
 	if err := syncPrintQueues(); err != nil {
 		log.Warn("discover: cups sync failed", "err", err)
 	}
@@ -83,10 +83,10 @@ func main() {
 	}
 }
 
-// removeLegacyAvahi apaga o arquivo de anúncio manual das versões antigas.
-// Ele era inválido para o avahi (<name> dentro de <service>) e nunca foi
-// carregado. Quem anuncia a impressora agora é o próprio CUPS, que publica
-// os campos completos de AirPrint e Mopria; ver cmd/tool/cups.go.
+// removeLegacyAvahi deletes the manual announcement file from older versions.
+// It was invalid for avahi (<name> inside <service>) and never got loaded.
+// CUPS now announces the printer itself and publishes the full AirPrint and
+// Mopria fields; see cmd/tool/cups.go.
 func removeLegacyAvahi(dir string) error {
 	err := os.Remove(filepath.Join(dir, avahiFile))
 	if err != nil && !os.IsNotExist(err) {
@@ -166,15 +166,15 @@ func readUdevProps(path string) (usbDevice, bool) {
 	} else if d.Model != "" {
 		d.Name = d.Model
 	} else {
-		d.Name = "Impressora USB " + d.Serial
+		d.Name = "USB printer " + d.Serial
 	}
 	d.DevicePath = "/dev/printserver/by-serial/" + d.Serial
 	d.Commands = readCommands(filepath.Base(path))
 	return d, true
 }
 
-// readCommands lê o ID IEEE 1284 que o driver usblp expõe e devolve o campo
-// CMD (as linguagens que a impressora aceita). Vazio se não estiver disponível.
+// readCommands reads the IEEE 1284 ID exposed by the usblp driver and returns
+// its CMD field (the languages the printer accepts). Empty if unavailable.
 func readCommands(lp string) string {
 	b, err := os.ReadFile("/sys/class/usbmisc/" + lp + "/device/ieee1284_id")
 	if err != nil {
@@ -293,7 +293,7 @@ func atomicSave(path string, cfg *config.Printers) error {
 		os.Remove(tmp)
 		return err
 	}
-	// Sem o sync do diretório o rename pode não sobreviver a uma queda.
+	// Without a directory sync the rename may not survive a power loss.
 	dir, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err

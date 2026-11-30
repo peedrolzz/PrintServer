@@ -34,22 +34,22 @@ func TestSaveUploadedCA(t *testing.T) {
 	dir := t.TempDir()
 	a := &app{caStore: dir}
 
-	plain := httptest.NewRequest("POST", "/wifi/connect", strings.NewReader("ssid=WiFi-CISS"))
+	plain := httptest.NewRequest("POST", "/wifi/connect", strings.NewReader("ssid=TestNet"))
 	plain.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if err := a.saveUploadedCA(plain, "WiFi-CISS"); err != nil {
+	if err := a.saveUploadedCA(plain, "TestNet"); err != nil {
 		t.Fatalf("missing file should be ignored: %v", err)
 	}
 
-	bad := caRequest(t, "ca.pem", "não é um certificado")
-	if err := a.saveUploadedCA(bad, "WiFi-CISS"); err == nil {
+	bad := caRequest(t, "ca.pem", "not a certificate")
+	if err := a.saveUploadedCA(bad, "TestNet"); err == nil {
 		t.Fatal("non-PEM file must be rejected")
 	}
 
 	pem := "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n"
-	if err := a.saveUploadedCA(caRequest(t, "ca.pem", pem), "WiFi-CISS"); err != nil {
+	if err := a.saveUploadedCA(caRequest(t, "ca.pem", pem), "TestNet"); err != nil {
 		t.Fatalf("valid PEM rejected: %v", err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "WiFi-CISS.pem"))
+	got, err := os.ReadFile(filepath.Join(dir, "TestNet.pem"))
 	if err != nil {
 		t.Fatalf("CA not saved under safe filename: %v", err)
 	}

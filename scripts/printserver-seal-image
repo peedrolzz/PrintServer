@@ -57,9 +57,14 @@ echo "[seal] removing SSH host keys (V26 mitigation)"
 rm -f /etc/ssh/ssh_host_*
 rm -f /home/*/.ssh/authorized_keys /root/.ssh/authorized_keys 2>/dev/null || true
 
-echo "[seal] removing developer artifacts (V25/V28)"
-rm -rf /home/*/.codex /home/*/.cursor /home/*/.claude /home/*/.config/github-copilot
-rm -rf /home/*/.local/bin/codex /home/*/.local/share/codex
+echo "[seal] removing leftover hidden folders from home directories (V25/V28)"
+for d in /home/*/.[!.]* /root/.[!.]*; do
+    [[ -d "$d" ]] || continue
+    case "$(basename "$d")" in
+        .ssh) ;;  # authorized_keys is removed above
+        *) rm -rf "$d" ;;
+    esac
+done
 
 echo "[seal] removing history (V27/V29)"
 find /home /root -name '.bash_history' -type f -delete 2>/dev/null || true

@@ -79,8 +79,8 @@ func usage() {
   hash-password               Read password from stdin, print argon2id hash
   gen-hotspot-password        Print an 8-char hotspot password
   fingerprint-sha256 FILE     Print sha256 of a PEM cert
-  cups-sync                   Ajusta as filas CUPS as impressoras da Pi
-  set-print-profile SERIAL P  Salva o filtro de uma impressora e ajusta a fila
+  cups-sync                   Sync the CUPS queues with the Pi's printers
+  set-print-profile SERIAL P  Save a printer's filter and update its queue
 `)
 }
 

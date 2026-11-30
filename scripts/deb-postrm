@@ -23,8 +23,8 @@ case "$1" in
         ;;
 esac
 
-# No purge o aparelho não volta mais: remover credenciais, identidade e log.
-# No remove simples, preservar tudo para permitir reinstalação sem perda.
+# On purge the device is not coming back: remove credentials, identity and log.
+# On a plain remove, keep everything so a reinstall loses nothing.
 if [ "$1" = "purge" ]; then
     rm -rf /var/lib/printserver/credentials
     rm -f  /var/log/printserver-firstboot.log

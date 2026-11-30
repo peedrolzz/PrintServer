@@ -17,12 +17,12 @@ func TestReadBridgeToken(t *testing.T) {
 	}
 	a := &app{bridgeTokPath: path, log: logger.Default()}
 	if got := a.readBridgeToken(); got != "abc123def456" {
-		t.Fatalf("token lido = %q, esperado %q", got, "abc123def456")
+		t.Fatalf("token read = %q, want %q", got, "abc123def456")
 	}
 
-	a.bridgeTokPath = filepath.Join(t.TempDir(), "ausente")
+	a.bridgeTokPath = filepath.Join(t.TempDir(), "missing")
 	if got := a.readBridgeToken(); got != "" {
-		t.Fatalf("token ausente = %q, esperado vazio", got)
+		t.Fatalf("missing token = %q, want empty", got)
 	}
 }
 
@@ -37,9 +37,9 @@ func TestBridgePageShowsToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := out.String()
-	for _, want := range []string{"abc123def456", "readonly", "Copiar", "Só quem tiver o token imprime"} {
+	for _, want := range []string{"abc123def456", "readonly", "Copy", "Only senders with the token can print"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("falta %q na tela de Impressão", want)
+			t.Errorf("missing %q on the Printing page", want)
 		}
 	}
 }

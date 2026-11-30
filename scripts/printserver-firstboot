@@ -20,8 +20,8 @@ log() {
 
 [[ -f "$FLAG" ]] || { log "no firstboot.flag, nothing to do"; exit 0; }
 
-# Credenciais nunca vão para o log. Começar limpo também evita carregar o
-# histórico de outra imagem para o equipamento atual.
+# Credentials never go to the log. Starting clean also avoids carrying the
+# history of another image over to this device.
 : > "$LOG"
 chmod 0600 "$LOG"
 
@@ -59,8 +59,8 @@ SUFFIX="${SUFFIX,,}"
 NEW_HOSTNAME="printserver-${SUFFIX}"
 printf '%s\n' "$NEW_HOSTNAME" > /etc/hostname
 hostname "$NEW_HOSTNAME"
-# Substituir só a linha do nosso hostname; não descartar aliases que
-# outras ferramentas tenham acrescentado depois da primeira execução.
+# Replace only our own hostname line; do not drop aliases that other tools
+# added after the first run.
 HOSTS_TMP=/etc/hosts.printserver.tmp.$$
 awk -v h="$NEW_HOSTNAME" '
     $1 == "127.0.1.1" && NF > 1 && ($2 == h || $2 ~ /^printserver-/) {
@@ -76,8 +76,8 @@ cat "$HOSTS_TMP" > /etc/hosts
 rm -f "$HOSTS_TMP"
 log "hostname set to $NEW_HOSTNAME"
 
-# Só a primeira instalação volta ao padrão. Se o cartão já tem estado,
-# preservar a escolha do operador, inclusive o modo de impressão.
+# Only a first install resets to the default. If the card already has state,
+# keep the operator's choice, including the print mode.
 HAD_STATE=0
 [[ -s "$CRED_DIR/portal-admin" ]] && HAD_STATE=1
 
@@ -85,8 +85,8 @@ if [[ "$HAD_STATE" -eq 0 ]]; then
     rm -f "$CONFIG_DIR/bridge-token-mode" "$CONFIG_DIR/bridge-open"
 fi
 
-# Gravar segredos em arquivo temporário e renomear: uma queda de energia
-# não deixa um arquivo meio escrito com o dono errado.
+# Write secrets to a temporary file and rename: a power loss then cannot
+# leave a half-written file with the wrong owner.
 write_secret() {
     local dest="$1"
     local tmp="${dest}.tmp.$$"
@@ -96,8 +96,8 @@ write_secret() {
     mv -f "$tmp" "$dest"
 }
 
-# Um hash Argon2 truncado não serve. Tratar como ausente para não travar
-# o painel com uma senha que nunca mais pode ser verificada.
+# A truncated Argon2 hash is useless. Treat it as missing so the panel is not
+# locked behind a password that can never be verified again.
 ADMIN_OK=0
 if [[ -s "$CRED_DIR/portal-admin" ]] && grep -q '^\$argon2id\$v=' "$CRED_DIR/portal-admin"; then
     ADMIN_OK=1
@@ -160,8 +160,8 @@ else
 fi
 PORTAL_FP="$("$TOOL" fingerprint-sha256 "$CRED_DIR/portal-cert.pem")"
 
-# Só a primeira instalação troca as chaves do host. Uma reexecução do
-# firstboot não pode invalidar a confiança de quem já acessou por SSH.
+# Only a first install regenerates the host keys. Re-running firstboot must
+# not break the trust of anyone who already connected over SSH.
 if [[ "$HAD_STATE" -eq 0 ]]; then
     rm -f /etc/ssh/ssh_host_*
     if command -v ssh-keygen >/dev/null; then

@@ -3,14 +3,14 @@
 {{if .NetStatus.Detail}}<p class="hint">{{.NetStatus.Detail}}</p>{{end}}
 
 <dl class="rows">
-  <div class="row"><dt>Rede</dt><dd>{{.NetStatus.Mode}}</dd></div>
-  <div class="row"><dt>Endereço</dt><dd>{{.NetStatus.IP}}</dd></div>
+  <div class="row"><dt>Network</dt><dd>{{.NetStatus.Mode}}</dd></div>
+  <div class="row"><dt>Address</dt><dd>{{.NetStatus.IP}}</dd></div>
   <div class="row"><dt>USB</dt><dd>{{if gt .NetStatus.PrintersCount 0}}{{.NetStatus.PrintersCount}}{{else}}0{{end}}</dd></div>
-  <div class="row"><dt>Impressão</dt><dd>{{if .BridgeOpen}}aberta{{else}}com token{{end}}</dd></div>
+  <div class="row"><dt>Printing</dt><dd>{{if .BridgeOpen}}open{{else}}token{{end}}</dd></div>
 </dl>
 
 {{if .Printers}}
-<h2>Impressoras</h2>
+<h2>Printers</h2>
 <ul class="list">
   {{range .Printers}}
   <li><div class="row-inline">
@@ -18,30 +18,30 @@
   </div></li>
   {{end}}
 </ul>
-<div class="mt"><a class="btn" href="/test-print">Imprimir teste</a></div>
+<div class="mt"><a class="btn" href="/test-print">Test print</a></div>
 {{end}}
 
-<h2>Configurar</h2>
+<h2>Settings</h2>
 <div class="grid two">
-  <a class="btn" href="/wifi">WiFi</a>
-  <a class="btn" href="/bridge">Impressão</a>
-  <a class="btn" href="/password">Senha</a>
-  <a class="btn" href="/diag">Diagnóstico</a>
+  <a class="btn" href="/wifi">Wi-Fi</a>
+  <a class="btn" href="/bridge">Printing</a>
+  <a class="btn" href="/password">Password</a>
+  <a class="btn" href="/diag">Diagnostics</a>
 </div>
 
-<h2>Manutenção</h2>
+<h2>Maintenance</h2>
 <div class="grid">
   <form method="post" action="/actions/reload-usb">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <button class="btn" type="submit">Reconhecer USB</button>
+    <button class="btn" type="submit">Detect USB</button>
   </form>
   <form method="post" action="/actions/restart-bridge">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <button class="btn" type="submit">Reiniciar impressão</button>
+    <button class="btn" type="submit">Restart printing</button>
   </form>
-  <form method="post" action="/actions/reboot" onsubmit="return confirm('Reiniciar o equipamento?')">
+  <form method="post" action="/actions/reboot" onsubmit="return confirm('Restart the device?')">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <button class="btn danger" type="submit">Reiniciar equipamento</button>
+    <button class="btn danger" type="submit">Restart device</button>
   </form>
 </div>
 {{end}}

@@ -1,30 +1,30 @@
 {{define "content"}}
-<h1>WiFi</h1>
+<h1>Wi-Fi</h1>
 {{if .Message}}<div class="msg ok">{{.Message}}</div>{{end}}
 {{if .Error}}<div class="msg err">{{.Error}}</div>{{end}}
 
 {{if eq .Mode "client"}}
-<p>Conectado a uma rede. Abrir hotspot novamente?</p>
+<p>Connected to a network. Open the hotspot again?</p>
 <form method="post" action="/wifi/hotspot">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
-  <button class="btn" type="submit">Abrir hotspot</button>
+  <button class="btn" type="submit">Open hotspot</button>
 </form>
 {{end}}
 
-<h2>Redes por perto {{if .ScannedAt}}<span class="tag">{{.ScannedAt}}</span>{{end}}</h2>
+<h2>Nearby networks {{if .ScannedAt}}<span class="tag">{{.ScannedAt}}</span>{{end}}</h2>
 <form method="post" action="/wifi/scan">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
-  <button class="btn" type="submit">Buscar de novo</button>
-  <p class="hint">O hotspot cai por cerca de 10 segundos.</p>
+  <button class="btn" type="submit">Scan again</button>
+  <p class="hint">The hotspot goes down for about 10 seconds.</p>
 </form>
 {{if .NearbyWifi}}
 <ul class="list">
   {{range .NearbyWifi}}
   <li><button type="button" class="wifi-row" data-ssid="{{.SSID}}" data-sec="{{.Security}}">
-    <span>{{.SSID}}{{if .InUse}} <span class="badge ok">conectado</span>{{end}}</span>
+    <span>{{.SSID}}{{if .InUse}} <span class="badge ok">connected</span>{{end}}</span>
     <span class="tag">
-      {{if eq .Security "open"}}aberta{{else if eq .Security "enterprise"}}corporativa{{else}}protegida{{end}}
-      <span class="bars" aria-label="sinal {{.Signal}}%">
+      {{if eq .Security "open"}}open{{else if eq .Security "enterprise"}}enterprise{{else}}secured{{end}}
+      <span class="bars" aria-label="signal {{.Signal}}%">
         <i{{if ge .Bars 1}} class="on"{{end}}></i><i{{if ge .Bars 2}} class="on"{{end}}></i><i{{if ge .Bars 3}} class="on"{{end}}></i><i{{if ge .Bars 4}} class="on"{{end}}></i>
       </span>
     </span>
@@ -32,49 +32,49 @@
   {{end}}
 </ul>
 {{else}}
-<p>Nenhuma rede vista. Digite o nome abaixo.</p>
+<p>No networks found. Type the name below.</p>
 {{end}}
 
-<h2>Conectar</h2>
+<h2>Connect</h2>
 <form method="post" action="/wifi/connect" id="wifi-form" autocomplete="off">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <div class="field">
-    <label for="ssid">Nome da rede</label>
+    <label for="ssid">Network name</label>
     <input id="ssid" name="ssid" type="text" required class="mono"
            autocapitalize="off" autocorrect="off" spellcheck="false">
   </div>
   <div class="segment">
-    <label><input id="type-personal" name="type" type="radio" value="personal" checked><span>Comum</span></label>
-    <label><input id="type-enterprise" name="type" type="radio" value="enterprise"><span>Corporativa</span></label>
-    <label><input id="type-open" name="type" type="radio" value="open"><span>Aberta</span></label>
+    <label><input id="type-personal" name="type" type="radio" value="personal" checked><span>Standard</span></label>
+    <label><input id="type-enterprise" name="type" type="radio" value="enterprise"><span>Enterprise</span></label>
+    <label><input id="type-open" name="type" type="radio" value="open"><span>Open</span></label>
   </div>
   <div id="personal-fields">
     <div class="field">
-      <label for="password">Senha da rede</label>
+      <label for="password">Network password</label>
       <input id="password" name="password" type="password" autocomplete="new-password">
     </div>
   </div>
   <div id="enterprise-fields" class="hidden">
     <div class="field">
-      <label for="username">Usuário</label>
+      <label for="username">Username</label>
       <input id="username" name="username" type="text" class="mono"
              autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
     <div class="field">
-      <label for="enterprise_password">Senha</label>
+      <label for="enterprise_password">Password</label>
       <input id="enterprise_password" name="enterprise_password" type="password" autocomplete="current-password">
     </div>
     <label class="check">
       <input id="validate_cert" name="validate_cert" type="checkbox">
-      <span>Validar certificado da empresa</span>
+      <span>Validate the company certificate</span>
     </label>
     <div id="ca-field" class="field hidden" style="margin-top:14px">
-      <label for="ca_file">Certificado (.pem ou .crt)</label>
+      <label for="ca_file">Certificate (.pem or .crt)</label>
       <input id="ca_file" name="ca_file" type="file" accept=".pem,.crt,.cer">
     </div>
   </div>
-  <button class="btn primary mt" type="submit">Conectar</button>
-  <p class="hint">Após conectar, o hotspot cai do ar.<br>Conecte seu dispositivo na mesma WiFi e acesse <a class="mono" href="https://{{.ReturnHost}}" target="_blank" rel="noopener noreferrer">https://{{.ReturnHost}}</a>.</p>
+  <button class="btn primary mt" type="submit">Connect</button>
+  <p class="hint">After connecting, the hotspot goes off.<br>Connect your device to the same Wi-Fi and open <a class="mono" href="https://{{.ReturnHost}}" target="_blank" rel="noopener noreferrer">https://{{.ReturnHost}}</a>.</p>
 </form>
 
 

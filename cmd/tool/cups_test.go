@@ -30,7 +30,7 @@ func TestWriteProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Printers[0].Profile != printprofile.PostScript {
-		t.Fatalf("perfil não salvo: %q", cfg.Printers[0].Profile)
+		t.Fatalf("profile not saved: %q", cfg.Printers[0].Profile)
 	}
 	if err := writeProfile(path, "OUTRO", printprofile.PCL); err == nil {
 		t.Fatal("serial inexistente deveria falhar")
@@ -53,13 +53,13 @@ func TestRemoteAnyEnabled(t *testing.T) {
 func TestDiscoveryOn(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "discovery-off")
 	if !discoveryOn(marker) {
-		t.Fatal("sem marcador a descoberta deve ficar ligada")
+		t.Fatal("without the marker discovery must be on")
 	}
 	if err := os.WriteFile(marker, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if discoveryOn(marker) {
-		t.Fatal("com marcador a descoberta deve ficar desligada")
+		t.Fatal("with the marker discovery must be off")
 	}
 }
 

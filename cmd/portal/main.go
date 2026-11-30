@@ -64,8 +64,8 @@ const (
 	sessionTTL           = 2 * time.Hour
 	maxLoginPerMinute    = 10
 	maxConnsConcurr      = 25
-	// Depois de trocar de rede o hotspot cai. Oito segundos dão tempo para
-	// ler e tocar no endereço antes que o painel fique fora do ar.
+	// The hotspot goes down once the device switches networks. Eight seconds
+	// is enough to read and tap the address before the panel disappears.
 	wifiSwitchDelay = 8 * time.Second
 )
 
@@ -239,9 +239,9 @@ func main() {
 	}
 }
 
-// panelHost devolve o endereço estável do painel. O IP do hotspot morre quando
-// o equipamento troca de rede; o nome printserver-<id>.local continua válido
-// na rede nova e evita que o celular mostre "visite 10.42.0.1".
+// panelHost returns the stable panel address. The hotspot IP stops working
+// when the device switches networks; the printserver-<id>.local name stays
+// valid on the new network and keeps phones from showing "visit 10.42.0.1".
 func panelHost() string {
 	return panelHostFrom(readHostname())
 }
@@ -276,14 +276,14 @@ func captivePortalHandler(host string) http.Handler {
 			w.Header().Set("Cache-Control", "no-store, must-revalidate")
 			w.Header().Set("Pragma", "no-cache")
 			_, _ = w.Write([]byte(`<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0;url=` + portalURL + `">
 <title>PrintServer</title>
 </head>
 <body>
-<p>Abrindo o painel... <a href="` + portalURL + `">clique aqui</a> se nao abrir.</p>
+<p>Opening the panel... <a href="` + portalURL + `">click here</a> if it does not open.</p>
 </body>
 </html>`))
 			return
@@ -409,15 +409,15 @@ type netStatus struct {
 func statusSummary(hasIP, hasPrinter, hasInternet bool) (label, detail, level string) {
 	switch {
 	case !hasIP && !hasPrinter:
-		return "Sem rede nem impressora", "Ligue o cabo ou configure o WiFi e conecte uma impressora USB.", "err"
+		return "No network or printer", "Plug in the cable or set up Wi-Fi, and connect a USB printer.", "err"
 	case !hasIP:
-		return "Sem rede", "Ligue o cabo ou configure o WiFi.", "err"
+		return "No network", "Plug in the cable or set up Wi-Fi.", "err"
 	case !hasPrinter:
-		return "Sem impressora", "Ligue uma impressora USB e use Reconhecer USB.", "warn"
+		return "No printer", "Connect a USB printer and use Detect USB.", "warn"
 	case !hasInternet:
-		return "Pronto", "Sem internet. A impressão local continua funcionando.", "warn"
+		return "Ready", "No internet. Local printing still works.", "warn"
 	default:
-		return "Pronto", "", "ok"
+		return "Ready", "", "ok"
 	}
 }
 
@@ -463,8 +463,8 @@ func (a *app) csrfFail(w http.ResponseWriter, r *http.Request, back string) {
 	a.log.Warn("portal: csrf fail", logger.ClientCIDR(mustAddr(r.RemoteAddr)))
 	w.WriteHeader(http.StatusForbidden)
 	a.render(w, "error", pageData{
-		Title:   "Sessão expirada",
-		Message: "A página ficou aberta tempo demais ou o navegador bloqueou o cookie de segurança. Aperte o botão abaixo para recarregar e tentar de novo.",
+		Title:   "Session expired",
+		Message: "The page was open too long, or the browser blocked the security cookie. Press the button below to reload and try again.",
 		Error:   back,
 	})
 }
@@ -472,8 +472,8 @@ func (a *app) csrfFail(w http.ResponseWriter, r *http.Request, back string) {
 func (a *app) configError(w http.ResponseWriter, err error) {
 	a.log.Error("portal: config missing", "err", err)
 	a.render(w, "error", pageData{
-		Title:   "Configuração incompleta",
-		Message: "O aparelho ainda não terminou a configuração inicial. Reinicie o aparelho e tente de novo.",
+		Title:   "Setup incomplete",
+		Message: "The device has not finished its initial setup. Restart the device and try again.",
 		Error:   "/login",
 	})
 }
@@ -484,7 +484,7 @@ func (a *app) getLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "csrf", http.StatusInternalServerError)
 		return
 	}
-	a.render(w, "login", pageData{Title: "Entrar", CSRF: csrf, ShowInitialPW: a.firstRunPending()})
+	a.render(w, "login", pageData{Title: "Sign in", CSRF: csrf, ShowInitialPW: a.firstRunPending()})
 }
 
 func (a *app) postLogin(w http.ResponseWriter, r *http.Request) {
@@ -494,13 +494,13 @@ func (a *app) postLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.loginLimit.Blocked(auth.HTTPKey(r)) {
 		csrf, _ := auth.IssueCSRF(w, r)
-		a.render(w, "login", pageData{Title: "Entrar", CSRF: csrf, Error: "Muitas tentativas. Aguarde 1 minuto.", ShowInitialPW: a.firstRunPending()})
+		a.render(w, "login", pageData{Title: "Sign in", CSRF: csrf, Error: "Too many attempts. Wait 1 minute.", ShowInitialPW: a.firstRunPending()})
 		return
 	}
 	pw := validate.Password(r.FormValue("password"))
 	if pw == "" {
 		csrf, _ := auth.IssueCSRF(w, r)
-		a.render(w, "login", pageData{Title: "Entrar", CSRF: csrf, Error: "Informe a senha.", ShowInitialPW: a.firstRunPending()})
+		a.render(w, "login", pageData{Title: "Sign in", CSRF: csrf, Error: "Enter the password.", ShowInitialPW: a.firstRunPending()})
 		return
 	}
 	phc, err := os.ReadFile(a.adminHashPath)
@@ -513,7 +513,7 @@ func (a *app) postLogin(w http.ResponseWriter, r *http.Request) {
 		a.loginLimit.Record(auth.HTTPKey(r))
 		a.log.Warn("portal: login failed", logger.ClientCIDR(mustAddr(r.RemoteAddr)))
 		csrf, _ := auth.IssueCSRF(w, r)
-		a.render(w, "login", pageData{Title: "Entrar", CSRF: csrf, Error: "Senha incorreta.", ShowInitialPW: a.firstRunPending()})
+		a.render(w, "login", pageData{Title: "Sign in", CSRF: csrf, Error: "Wrong password.", ShowInitialPW: a.firstRunPending()})
 		return
 	}
 	if err := a.sess.Issue(w); err != nil {
@@ -547,7 +547,7 @@ func (a *app) getHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.render(w, "home", pageData{
-		Title: "Painel", Authenticated: true, CSRF: csrf,
+		Title: "Panel", Authenticated: true, CSRF: csrf,
 		NetStatus: st, Printers: printers, BridgeOpen: readBridgeOpen(),
 	})
 }
@@ -556,10 +556,10 @@ func (a *app) getWifi(w http.ResponseWriter, r *http.Request) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	var msg string
 	if r.URL.Query().Get("saved") == "wifi" {
-		msg = "Senha do WiFi salva. Reconecte com a nova senha."
+		msg = "Wi-Fi password saved. Reconnect with the new password."
 	}
 	a.render(w, "wifi", pageData{
-		Title:         "WiFi",
+		Title:         "Wi-Fi",
 		Authenticated: true,
 		CSRF:          csrf,
 		Message:       msg,
@@ -582,7 +582,7 @@ func (a *app) postWifiScan(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "wifi_scanning", pageData{
-		Title:         "Procurando redes",
+		Title:         "Scanning networks",
 		Authenticated: true,
 		CSRF:          csrf,
 		Hostname:      readHostname(),
@@ -612,10 +612,10 @@ func (a *app) postWifiHotspot(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "wifi", pageData{
-		Title:         "WiFi",
+		Title:         "Wi-Fi",
 		Authenticated: true,
 		CSRF:          csrf,
-		Message:       "Voltando para o hotspot. O painel ficará indisponível por alguns segundos.",
+		Message:       "Switching back to the hotspot. The panel will be unavailable for a few seconds.",
 		NearbyWifi:    scanWifiFull(),
 		ScannedAt:     wifiScannedAt(),
 		Mode:          readMode(),
@@ -653,8 +653,8 @@ func readHostname() string {
 	return "printserver"
 }
 
-// readBridgeOpen diz se qualquer máquina da rede pode imprimir. O modo
-// protegido é opt-in: só existe quando o arquivo bridge-token-mode foi criado.
+// readBridgeOpen reports whether any machine on the network can print. Token
+// mode is opt-in: it only applies once the bridge-token-mode file exists.
 func readBridgeOpen() bool {
 	return bridgeOpenFrom(bridgeTokenModePath)
 }
@@ -664,9 +664,9 @@ func bridgeOpenFrom(markerPath string) bool {
 	return err != nil
 }
 
-// readBridgeToken devolve o segredo compartilhado da impressão, sem a quebra
-// de linha escrita no primeiro boot. O valor aparece no painel para que o
-// operador possa repassá-lo a quem configura o sistema que imprime.
+// readBridgeToken returns the shared printing secret without the trailing
+// newline written on first boot. The panel shows it so the operator can pass
+// it to whoever sets up the system that prints.
 func (a *app) readBridgeToken() string {
 	raw, err := os.ReadFile(a.bridgeTokPath)
 	if err != nil {
@@ -680,9 +680,9 @@ func (a *app) getBridge(w http.ResponseWriter, r *http.Request) {
 	a.renderBridgePage(w, r, "", "")
 }
 
-// renderBridgePage monta a página de impressão com a lista de impressoras e
-// os perfis de driver disponíveis. O operador pode trocar o filtro aqui,
-// sem instalar nada na máquina que envia o PDF.
+// renderBridgePage builds the printing page with the printer list and the
+// available driver profiles. The operator can change the filter here without
+// installing anything on the machine that sends the PDF.
 func (a *app) renderBridgePage(w http.ResponseWriter, r *http.Request, msg, errMsg string) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	cfg, _ := config.LoadPrinters(filepath.Join(a.configDir, "printers.json"))
@@ -695,7 +695,7 @@ func (a *app) renderBridgePage(w http.ResponseWriter, r *http.Request, msg, errM
 		}
 	}
 	a.render(w, "bridge", pageData{
-		Title:         "Impressão",
+		Title:         "Printing",
 		Authenticated: true,
 		CSRF:          csrf,
 		BridgeOpen:    readBridgeOpen(),
@@ -722,24 +722,24 @@ func (a *app) postBridge(w http.ResponseWriter, r *http.Request) {
 	switch mode {
 	case "open":
 		action = "bridge-open"
-		msg = "Impressão aberta. Qualquer máquina da rede pode imprimir."
+		msg = "Printing is open. Any machine on the network can print."
 	case "auth":
 		action = "bridge-auth"
-		msg = "Impressão protegida. Só quem tiver o token pode imprimir."
+		msg = "Printing requires a token. Only senders with the token can print."
 	default:
-		errMsg = "Modo inválido."
+		errMsg = "Invalid mode."
 	}
 	if errMsg == "" {
 		if _, err := helperclient.Send("", action); err != nil {
 			a.log.Warn("portal: bridge mode switch failed", "err", err)
-			errMsg = "Não foi possível alterar o modo agora."
+			errMsg = "Could not change the mode right now."
 		}
 	}
 	a.renderBridgePage(w, r, msg, errMsg)
 }
 
-// readDiscoveryOn devolve o estado do anúncio automático. Sem marcador a
-// impressora aparece na rede, que é o comportamento padrão.
+// readDiscoveryOn returns the state of automatic announcement. Without the
+// marker file the printer is announced on the network, which is the default.
 func readDiscoveryOn() bool {
 	_, err := os.Stat(discoveryOffPath)
 	return err != nil
@@ -760,25 +760,25 @@ func (a *app) postDiscovery(w http.ResponseWriter, r *http.Request) {
 	switch mode {
 	case "on":
 		action = "discovery-on"
-		msg = "A impressora vai aparecer automaticamente na rede."
+		msg = "The printer will now appear on the network automatically."
 	case "off":
 		action = "discovery-off"
-		msg = "Descoberta automática desligada. Configure a impressora pelo endereço e porta 9100."
+		msg = "Automatic discovery is off. Set up the printer manually with this address and port 9100."
 	default:
-		errMsg = "Opção inválida."
+		errMsg = "Invalid option."
 	}
 	if errMsg == "" {
 		if _, err := helperclient.Send("", action); err != nil {
 			a.log.Warn("portal: discovery switch failed", "err", err)
-			errMsg = "Não foi possível alterar a descoberta agora."
+			errMsg = "Could not change discovery right now."
 		}
 	}
 
 	a.renderBridgePage(w, r, msg, errMsg)
 }
 
-// postPrintProfile troca o filtro usado por uma impressora. A escolha fica em
-// printers.json e é aplicada nas filas CUPS na hora.
+// postPrintProfile changes the filter a printer uses. The choice is stored in
+// printers.json and applied to the CUPS queues immediately.
 func (a *app) postPrintProfile(w http.ResponseWriter, r *http.Request) {
 	if err := auth.VerifyCSRF(r); err != nil {
 		a.csrfFail(w, r, r.URL.Path)
@@ -792,16 +792,16 @@ func (a *app) postPrintProfile(w http.ResponseWriter, r *http.Request) {
 	serial := r.FormValue("serial")
 	profile := r.FormValue("profile")
 	if !printprofile.Valid(profile) {
-		a.renderBridgePage(w, r, "", "Driver inválido.")
+		a.renderBridgePage(w, r, "", "Invalid driver.")
 		return
 	}
 	if serial == "" || len(serial) > 150 || strings.ContainsAny(serial, "/\\\r\n") {
-		a.renderBridgePage(w, r, "", "Impressora não encontrada.")
+		a.renderBridgePage(w, r, "", "Printer not found.")
 		return
 	}
 	if _, err := helperclient.Send("", "print-profile", serial, profile); err != nil {
 		a.log.Warn("portal: print profile failed", "err", err)
-		a.renderBridgePage(w, r, "", "Não foi possível salvar o driver agora.")
+		a.renderBridgePage(w, r, "", "Could not save the driver right now.")
 		return
 	}
 	http.Redirect(w, r, "/bridge", http.StatusSeeOther)
@@ -810,7 +810,7 @@ func (a *app) postPrintProfile(w http.ResponseWriter, r *http.Request) {
 func (a *app) wifiError(w http.ResponseWriter, r *http.Request, msg string) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "wifi", pageData{
-		Title: "WiFi", Authenticated: true, CSRF: csrf, Error: msg,
+		Title: "Wi-Fi", Authenticated: true, CSRF: csrf, Error: msg,
 		NearbyWifi: scanWifiFull(), ScannedAt: wifiScannedAt(),
 		Hostname: readHostname(), Mode: readMode(),
 	})
@@ -828,20 +828,20 @@ func (a *app) postWifiConnect(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxCAUpload+maxRequestBody)
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(maxCAUpload + maxRequestBody); err != nil {
-			a.wifiError(w, r, "Arquivo muito grande. Use um certificado de até 32 KB.")
+			a.wifiError(w, r, "File too large. Use a certificate up to 32 KB.")
 			return
 		}
 	}
 	ssid := validate.SSID(r.FormValue("ssid"))
 	if ssid == "" {
-		a.wifiError(w, r, "Nome da rede inválido.")
+		a.wifiError(w, r, "Invalid network name.")
 		return
 	}
 	nt := r.FormValue("type")
 	if nt == "enterprise" {
 		if err := a.saveUploadedCA(r, ssid); err != nil {
 			a.log.Warn("portal: CA upload failed", "err", err)
-			a.wifiError(w, r, "Não foi possível salvar o certificado enviado.")
+			a.wifiError(w, r, "Could not save the uploaded certificate.")
 			return
 		}
 	}
@@ -852,7 +852,7 @@ func (a *app) postWifiConnect(w http.ResponseWriter, r *http.Request) {
 	case "personal":
 		pw := validate.Password(r.FormValue("password"))
 		if pw == "" || len(pw) < 8 {
-			a.wifiError(w, r, "A senha da rede precisa ter no mínimo 8 caracteres.")
+			a.wifiError(w, r, "The network password must be at least 8 characters.")
 			return
 		}
 		prepErr = a.prepPersonalProfile(ssid, pw)
@@ -860,24 +860,24 @@ func (a *app) postWifiConnect(w http.ResponseWriter, r *http.Request) {
 		user := validate.ADUser(r.FormValue("username"))
 		pw := validate.Password(r.FormValue("enterprise_password"))
 		if user == "" || pw == "" {
-			a.wifiError(w, r, "Usuário e senha são obrigatórios.")
+			a.wifiError(w, r, "Username and password are required.")
 			return
 		}
 		validateCert := r.FormValue("validate_cert") == "on"
 		prepErr = a.prepEnterpriseProfile(ssid, user, pw, validateCert)
 	default:
-		a.wifiError(w, r, "Tipo inválido.")
+		a.wifiError(w, r, "Invalid type.")
 		return
 	}
 	if prepErr != nil {
 		a.log.Warn("portal: nm profile prep failed", "err", prepErr)
-		a.wifiError(w, r, "Não foi possível preparar a conexão. Tente novamente.")
+		a.wifiError(w, r, "Could not prepare the connection. Try again.")
 		return
 	}
 
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "wifi_connecting", pageData{
-		Title:         "Trocando para " + ssid,
+		Title:         "Switching to " + ssid,
 		Authenticated: true,
 		CSRF:          csrf,
 		Message:       ssid,
@@ -908,7 +908,7 @@ func (a *app) getTestPrint(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	a.render(w, "test_print", pageData{Title: "Teste de impressão", Authenticated: true, CSRF: csrf, Printers: ps})
+	a.render(w, "test_print", pageData{Title: "Test print", Authenticated: true, CSRF: csrf, Printers: ps})
 }
 
 func (a *app) postTestPrint(w http.ResponseWriter, r *http.Request) {
@@ -941,15 +941,15 @@ func (a *app) postTestPrint(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if target == nil {
-		a.render(w, "test_print", pageData{Title: "Teste de impressão", Authenticated: true, CSRF: csrf, Printers: ps, Error: "Impressora não encontrada."})
+		a.render(w, "test_print", pageData{Title: "Test print", Authenticated: true, CSRF: csrf, Printers: ps, Error: "Printer not found."})
 		return
 	}
 	if err := a.sendTestJob(*target); err != nil {
 		a.log.Error("portal: test print failed", "err", err, slog.String("printer", target.Name))
-		a.render(w, "test_print", pageData{Title: "Teste de impressão", Authenticated: true, CSRF: csrf, Printers: ps, Error: "Não foi possível imprimir: " + err.Error()})
+		a.render(w, "test_print", pageData{Title: "Test print", Authenticated: true, CSRF: csrf, Printers: ps, Error: "Could not print: " + err.Error()})
 		return
 	}
-	a.render(w, "test_print", pageData{Title: "Teste de impressão", Authenticated: true, CSRF: csrf, Printers: ps, Message: "Página enviada pra " + target.Name + "."})
+	a.render(w, "test_print", pageData{Title: "Test print", Authenticated: true, CSRF: csrf, Printers: ps, Message: "Page sent to " + target.Name + "."})
 }
 
 func (a *app) sendTestJob(p config.Printer) error {
@@ -982,33 +982,33 @@ func (a *app) sendTestJob(p config.Printer) error {
 		}
 	}
 
-	// Impressoras laser (ex.: RICOH SP 310) entendem PCL, não ESC/POS.
-	// O texto puro mais um form feed funciona nos dois mundos: a página é
-	// ejetada em vez de ficar presa no buffer esperando um fim de trabalho.
+	// Laser printers (e.g. RICOH SP 310) speak PCL, not ESC/POS. Plain text
+	// plus a form feed works with both: the page is ejected instead of
+	// sitting in the buffer waiting for an end-of-job marker.
 	payload := []byte("\x1bE")
-	payload = append(payload, []byte("*** Teste PrintServer ***\n")...)
+	payload = append(payload, []byte("*** PrintServer test ***\n")...)
 	payload = append(payload, []byte("PrintServer · "+a.deviceID+"\n")...)
 	payload = append(payload, []byte(time.Now().Format("2006-01-02 15:04:05")+"\n\n")...)
-	payload = append(payload, []byte("Impressora: "+p.Name+"\n")...)
-	payload = append(payload, []byte("Porta TCP:  "+strconv.Itoa(p.TCPPort)+"\n\n\n")...)
+	payload = append(payload, []byte("Printer:    "+p.Name+"\n")...)
+	payload = append(payload, []byte("TCP port:   "+strconv.Itoa(p.TCPPort)+"\n\n\n")...)
 	payload = append(payload, 0x0C, 0x1B, 'E')
 	if _, err := conn.Write(payload); err != nil {
 		return err
 	}
-	// Avisa o bridge que o trabalho terminou, mas mantém a leitura aberta
-	// para receber a confirmação real da escrita no dispositivo USB.
+	// Tell the bridge the job is finished, but keep the read side open to
+	// receive the real confirmation of the write to the USB device.
 	if tcp, ok := conn.(*net.TCPConn); ok {
 		_ = tcp.CloseWrite()
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	var ack [1]byte
 	if _, err := io.ReadFull(conn, ack[:]); err != nil {
-		return fmt.Errorf("sem confirmação da impressora: %w", err)
+		return fmt.Errorf("no confirmation from the printer: %w", err)
 	}
 	if ack[0] != bridgeack.OK {
 		msg := bridgeack.Message(ack[0])
-		// O bridge envia o erro real logo após o byte de falha. Sem esse
-		// detalhe não há como saber se foi a impressora, o cabo ou o USB.
+		// The bridge sends the real error right after the failure byte. Without
+		// it there is no way to tell whether the printer, the cable or USB failed.
 		var detail [200]byte
 		if n, err := conn.Read(detail[:]); err == nil && n > 0 {
 			msg += ": " + strings.TrimSpace(string(detail[:n]))
@@ -1020,12 +1020,12 @@ func (a *app) sendTestJob(p config.Printer) error {
 
 func (a *app) getPassword(w http.ResponseWriter, r *http.Request) {
 	csrf, _ := auth.IssueCSRF(w, r)
-	a.render(w, "password", pageData{Title: "Trocar senha", Authenticated: true, CSRF: csrf})
+	a.render(w, "password", pageData{Title: "Change password", Authenticated: true, CSRF: csrf})
 }
 
 func (a *app) writeHotspotPassword(pw string) error {
 	if strings.ContainsAny(pw, "\r\n") {
-		return errors.New("senha com quebra de linha")
+		return errors.New("password contains a line break")
 	}
 	tmp := a.hotspotPasswordPath + ".tmp"
 	if err := os.WriteFile(tmp, []byte(pw+"\n"), 0o600); err != nil {
@@ -1040,7 +1040,7 @@ func (a *app) writeHotspotPassword(pw string) error {
 func (a *app) saveHotspotPage(w http.ResponseWriter, r *http.Request, msg string) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "password_wifi_saved", pageData{
-		Title:         "Senha salva",
+		Title:         "Password saved",
 		Authenticated: true,
 		CSRF:          csrf,
 		Message:       msg,
@@ -1076,32 +1076,32 @@ func (a *app) postWifiPassword(w http.ResponseWriter, r *http.Request) {
 	n2 := validate.Password(r.FormValue("confirm"))
 	csrf, _ := auth.IssueCSRF(w, r)
 	renderErr := func(msg string) {
-		a.render(w, "password", pageData{Title: "Trocar senha", Authenticated: true, CSRF: csrf, Error: msg})
+		a.render(w, "password", pageData{Title: "Change password", Authenticated: true, CSRF: csrf, Error: msg})
 	}
 	old, err := os.ReadFile(a.hotspotPasswordPath)
 	if err != nil || cur != strings.TrimSpace(string(old)) {
-		renderErr("Senha atual do WiFi incorreta.")
+		renderErr("Wrong current Wi-Fi password.")
 		return
 	}
 	if len(n1) < 8 {
-		renderErr("A nova senha do WiFi precisa ter no mínimo 8 caracteres.")
+		renderErr("The new Wi-Fi password must be at least 8 characters.")
 		return
 	}
 	if n1 != n2 {
-		renderErr("As duas senhas novas não conferem.")
+		renderErr("The two new passwords do not match.")
 		return
 	}
 	if n1 == cur {
-		renderErr("Escolha uma senha diferente da atual.")
+		renderErr("Choose a password different from the current one.")
 		return
 	}
 	if err := a.writeHotspotPassword(n1); err != nil {
 		a.log.Error("portal: hotspot password write failed", "err", err)
-		renderErr("Não foi possível salvar a senha do WiFi.")
+		renderErr("Could not save the Wi-Fi password.")
 		return
 	}
 	a.log.Info("portal: hotspot password changed", logger.ClientCIDR(mustAddr(r.RemoteAddr)))
-	a.saveHotspotPage(w, r, "Senha do WiFi salva")
+	a.saveHotspotPage(w, r, "Wi-Fi password saved")
 }
 
 func (a *app) postPassword(w http.ResponseWriter, r *http.Request) {
@@ -1120,15 +1120,15 @@ func (a *app) postPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ok, _ := crypto.VerifyPassword(cur, strings.TrimSpace(string(phc)))
 	if !ok {
-		a.render(w, "password", pageData{Title: "Trocar senha", Authenticated: true, CSRF: csrf, Error: "Senha atual incorreta."})
+		a.render(w, "password", pageData{Title: "Change password", Authenticated: true, CSRF: csrf, Error: "Wrong current password."})
 		return
 	}
 	if n1 == "" || len(n1) < 8 {
-		a.render(w, "password", pageData{Title: "Trocar senha", Authenticated: true, CSRF: csrf, Error: "A nova senha precisa ter no mínimo 8 caracteres."})
+		a.render(w, "password", pageData{Title: "Change password", Authenticated: true, CSRF: csrf, Error: "The new password must be at least 8 characters."})
 		return
 	}
 	if n1 != n2 {
-		a.render(w, "password", pageData{Title: "Trocar senha", Authenticated: true, CSRF: csrf, Error: "As duas senhas novas não conferem."})
+		a.render(w, "password", pageData{Title: "Change password", Authenticated: true, CSRF: csrf, Error: "The two new passwords do not match."})
 		return
 	}
 	newPhc, err := crypto.HashPassword(n1)
@@ -1154,7 +1154,7 @@ func (a *app) postPassword(w http.ResponseWriter, r *http.Request) {
 func (a *app) getFirstRun(w http.ResponseWriter, r *http.Request) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	a.render(w, "first_run", pageData{
-		Title:         "Primeiro acesso",
+		Title:         "First sign-in",
 		Authenticated: true,
 		CSRF:          csrf,
 	})
@@ -1170,19 +1170,19 @@ func (a *app) postFirstRun(w http.ResponseWriter, r *http.Request) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	render := func(err string) {
 		a.render(w, "first_run", pageData{
-			Title: "Primeiro acesso", Authenticated: true, CSRF: csrf, Error: err,
+			Title: "First sign-in", Authenticated: true, CSRF: csrf, Error: err,
 		})
 	}
 	if len(n1) < 8 {
-		render("A nova senha precisa ter no mínimo 8 caracteres.")
+		render("The new password must be at least 8 characters.")
 		return
 	}
 	if n1 != n2 {
-		render("As duas senhas não conferem.")
+		render("The two passwords do not match.")
 		return
 	}
 	if n1 == initialAdminPassword {
-		render("A nova senha não pode ser \"" + initialAdminPassword + "\". Escolha outra.")
+		render("The new password cannot be \"" + initialAdminPassword + "\". Choose another one.")
 		return
 	}
 	newPhc, err := crypto.HashPassword(n1)
@@ -1203,7 +1203,7 @@ func (a *app) postFirstRun(w http.ResponseWriter, r *http.Request) {
 		a.log.Warn("portal: cannot remove first-run flag", "err", err)
 	}
 	a.log.Info("portal: first-run password set", logger.ClientCIDR(mustAddr(r.RemoteAddr)))
-	// A senha inicial era conhecida: invalidar qualquer sessão aberta com ela.
+	// The initial password was publicly known: invalidate any session opened with it.
 	_ = a.sess.RotateKey()
 	_ = a.sess.Issue(w)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -1212,28 +1212,28 @@ func (a *app) postFirstRun(w http.ResponseWriter, r *http.Request) {
 func (a *app) getDiag(w http.ResponseWriter, r *http.Request) {
 	csrf, _ := auth.IssueCSRF(w, r)
 	checks := a.runDiag()
-	a.render(w, "diag", pageData{Title: "Diagnóstico", Authenticated: true, CSRF: csrf, Checks: checks})
+	a.render(w, "diag", pageData{Title: "Diagnostics", Authenticated: true, CSRF: csrf, Checks: checks})
 }
 
 func (a *app) runDiag() []diagCheck {
 	out := []diagCheck{}
 	st := a.collectStatus()
 	if st.IP != "" && st.IP != "-" {
-		out = append(out, diagCheck{"Conexão de rede", st.Mode + " · " + st.IP, "ok"})
+		out = append(out, diagCheck{"Network connection", st.Mode + " · " + st.IP, "ok"})
 	} else {
-		out = append(out, diagCheck{"Conexão de rede", "sem endereço IP", "err"})
+		out = append(out, diagCheck{"Network connection", "no IP address", "err"})
 	}
 	if testInternet() {
-		out = append(out, diagCheck{"Internet", "alcança servidores externos", "ok"})
+		out = append(out, diagCheck{"Internet", "reaches external servers", "ok"})
 	} else {
-		out = append(out, diagCheck{"Internet", "sem acesso externo (pode ser rede isolada)", "warn"})
+		out = append(out, diagCheck{"Internet", "no external access (may be an isolated network)", "warn"})
 	}
-	// Consultar o estado não pode derrubar as portas 9100+: um SIGHUP aqui
-	// reiniciava os listeners enquanto o operador só queria diagnosticar.
+	// Checking the status must not bring down ports 9100+: a SIGHUP here used
+	// to restart the listeners while the operator only wanted a diagnosis.
 	if _, err := helperclient.Send("", "bridge-status"); err == nil {
-		out = append(out, diagCheck{"Serviço de impressão", "respondendo", "ok"})
+		out = append(out, diagCheck{"Print service", "responding", "ok"})
 	} else {
-		out = append(out, diagCheck{"Serviço de impressão", "sem resposta", "err"})
+		out = append(out, diagCheck{"Print service", "not responding", "err"})
 	}
 	if cfg, err := config.LoadPrinters(filepath.Join(a.configDir, "printers.json")); err == nil && len(cfg.Printers) > 0 {
 		count := 0
@@ -1242,14 +1242,14 @@ func (a *app) runDiag() []diagCheck {
 				count++
 			}
 		}
-		out = append(out, diagCheck{"Impressoras", strconv.Itoa(count) + " ativa(s)", "ok"})
+		out = append(out, diagCheck{"Printers", strconv.Itoa(count) + " active", "ok"})
 	} else {
-		out = append(out, diagCheck{"Impressoras", "nenhuma detectada", "warn"})
+		out = append(out, diagCheck{"Printers", "none detected", "warn"})
 	}
 	if _, err := os.Stat(defaultTLSCert); err == nil {
-		out = append(out, diagCheck{"Certificado do painel", "instalado", "ok"})
+		out = append(out, diagCheck{"Panel certificate", "installed", "ok"})
 	} else {
-		out = append(out, diagCheck{"Certificado do painel", "ausente", "err"})
+		out = append(out, diagCheck{"Panel certificate", "missing", "err"})
 	}
 	return out
 }
@@ -1284,7 +1284,7 @@ func (a *app) helperCall(w http.ResponseWriter, r *http.Request, action string) 
 	}
 	if _, err := helperclient.Send("", action); err != nil {
 		a.log.Error("portal: helper failed", slog.String("action", action), "err", err)
-		http.Error(w, "ação falhou", http.StatusBadGateway)
+		http.Error(w, "action failed", http.StatusBadGateway)
 		return
 	}
 	a.log.Info("portal: action ok", slog.String("action", action), logger.ClientCIDR(mustAddr(r.RemoteAddr)))
@@ -1292,7 +1292,7 @@ func (a *app) helperCall(w http.ResponseWriter, r *http.Request, action string) 
 }
 
 func (a *app) collectStatus() netStatus {
-	st := netStatus{Mode: "desconhecido", Ident: "", IP: "-"}
+	st := netStatus{Mode: "unknown", Ident: "", IP: "-"}
 	out, err := exec.Command("/usr/bin/nmcli", "-t", "-f",
 		"TYPE,DEVICE,STATE,CONNECTION", "device", "status").Output()
 	if err == nil {
@@ -1307,15 +1307,15 @@ func (a *app) collectStatus() netStatus {
 		}
 		for _, d := range devs {
 			if d.Type == "ethernet" {
-				st.Mode = "Cabo (Ethernet)"
+				st.Mode = "Cable (Ethernet)"
 				st.Ident = d.Conn
 				break
 			}
 		}
-		if st.Mode == "desconhecido" {
+		if st.Mode == "unknown" {
 			for _, d := range devs {
 				if d.Type == "wifi" {
-					st.Mode = "WiFi"
+					st.Mode = "Wi-Fi"
 					st.Ident = d.Conn
 					break
 				}
@@ -1428,7 +1428,7 @@ func wifiScannedAt() string {
 	if err != nil {
 		return ""
 	}
-	return t.Local().Format("02/01 às 15:04")
+	return t.Local().Format("Jan 02, 15:04")
 }
 
 func scanWifiLive() []wifiNetwork {
@@ -1521,10 +1521,10 @@ func (a *app) saveUploadedCA(r *http.Request, ssid string) error {
 		return err
 	}
 	if len(buf) > maxCAUpload {
-		return errors.New("certificado muito grande")
+		return errors.New("certificate too large")
 	}
 	if !strings.Contains(string(buf), "BEGIN CERTIFICATE") {
-		return errors.New("arquivo não é um certificado PEM")
+		return errors.New("file is not a PEM certificate")
 	}
 	return os.WriteFile(filepath.Join(a.caStore, safeFilename(ssid)+".pem"), buf, 0o644)
 }
@@ -1586,12 +1586,12 @@ func (a *app) postUploadCA(w http.ResponseWriter, r *http.Request) {
 	}
 	ssid := validate.SSID(r.FormValue("ssid"))
 	if ssid == "" {
-		http.Error(w, "ssid inválido", http.StatusBadRequest)
+		http.Error(w, "invalid ssid", http.StatusBadRequest)
 		return
 	}
 	f, _, err := r.FormFile("ca_file")
 	if err != nil {
-		http.Error(w, "arquivo ausente", http.StatusBadRequest)
+		http.Error(w, "missing file", http.StatusBadRequest)
 		return
 	}
 	defer f.Close()
@@ -1601,7 +1601,7 @@ func (a *app) postUploadCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.Contains(string(buf), "BEGIN CERTIFICATE") {
-		http.Error(w, "arquivo não é PEM certificate", http.StatusBadRequest)
+		http.Error(w, "file is not a PEM certificate", http.StatusBadRequest)
 		return
 	}
 	path := filepath.Join(a.caStore, safeFilename(ssid)+".pem")

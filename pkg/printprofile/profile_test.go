@@ -22,24 +22,24 @@ func TestChoose(t *testing.T) {
 
 func TestEffective(t *testing.T) {
 	if got := Effective("", "EPSON", "LX", "04b8:1"); got != Epson {
-		t.Fatalf("perfil vazio deve usar detecção: %q", got)
+		t.Fatalf("empty profile must use detection: %q", got)
 	}
 	if got := Effective(PostScript, "EPSON", "LX", "04b8:1"); got != PostScript {
-		t.Fatalf("perfil salvo deve ser respeitado: %q", got)
+		t.Fatalf("saved profile must be honored: %q", got)
 	}
-	if got := Effective("inventado", "RICOH", "SP", ""); got != PCL {
-		t.Fatalf("perfil inválido deve cair no padrão: %q", got)
+	if got := Effective("made-up", "RICOH", "SP", ""); got != PCL {
+		t.Fatalf("invalid profile must fall back to the default: %q", got)
 	}
 }
 
 func TestValid(t *testing.T) {
 	for _, o := range Options() {
 		if !Valid(o.Name) {
-			t.Errorf("opção %q não é válida", o.Name)
+			t.Errorf("option %q is not valid", o.Name)
 		}
 	}
-	if Valid("") || Valid("qualquer") {
-		t.Fatal("perfil desconhecido não pode ser aceito")
+	if Valid("") || Valid("anything") {
+		t.Fatal("unknown profile must not be accepted")
 	}
 }
 
@@ -59,7 +59,7 @@ func TestQueueName(t *testing.T) {
 
 func TestPPDPath(t *testing.T) {
 	if got := PPDPath(PCL); got != "/usr/share/ppd/printserver/PrintServer-PCL.ppd" {
-		t.Fatalf("caminho inesperado: %q", got)
+		t.Fatalf("unexpected path: %q", got)
 	}
 }
 
@@ -67,22 +67,22 @@ func TestChooseWithCommands(t *testing.T) {
 	cases := []struct {
 		name, cmd, manufacturer, want string
 	}{
-		{"Ricoh só declara PCL", "PDL,PCL,PJL", "RICOH", PCL},
-		{"PCL 5 explícito", "PJL,PCL5E", "Generic", PCL},
+		{"Ricoh declares only PCL", "PDL,PCL,PJL", "RICOH", PCL},
+		{"explicit PCL 5", "PJL,PCL5E", "Generic", PCL},
 		{"PCL 5 e PCL XL", "PJL,PCL5E,PCLXL", "Generic", PCL},
 		{"HP LaserJet", "PJL,PCL,PCLXL,POSTSCRIPT", "HP", PCL},
-		{"só PCL XL declarado", "PJL,PCLXL", "Generic", PCLXL},
-		{"PCL6 no nome", "PCL6", "Generic", PCLXL},
-		{"só PostScript", "POSTSCRIPT", "Generic", PostScript},
+		{"only PCL XL declared", "PJL,PCLXL", "Generic", PCLXL},
+		{"PCL6 in the name", "PCL6", "Generic", PCLXL},
+		{"only PostScript", "POSTSCRIPT", "Generic", PostScript},
 		{"PS3", "PJL,PS3", "Generic", PostScript},
 		{"Epson ESC/P-R", "ESCPR1", "EPSON", Epson},
-		{"Samsung que fala PCL", "PJL,PCL", "SAMSUNG", PCL},
+		{"Samsung that speaks PCL", "PJL,PCL", "SAMSUNG", PCL},
 		{"Samsung SPL", "SPL", "SAMSUNG", GDI},
 		{"GDI", "GDI", "Brother", GDI},
-		{"separador ponto e vírgula", "PJL;PCL", "Generic", PCL},
-		{"minúsculas", "pjl,pcl", "Generic", PCL},
-		{"vazio usa fabricante", "", "EPSON", Epson},
-		{"desconhecido usa fabricante", "FOO,BAR", "EPSON", Epson},
+		{"semicolon separator", "PJL;PCL", "Generic", PCL},
+		{"lowercase", "pjl,pcl", "Generic", PCL},
+		{"empty uses manufacturer", "", "EPSON", Epson},
+		{"unknown uses manufacturer", "FOO,BAR", "EPSON", Epson},
 	}
 	for _, c := range cases {
 		if got := ChooseWith(c.cmd, c.manufacturer, "", ""); got != c.want {
@@ -91,11 +91,11 @@ func TestChooseWithCommands(t *testing.T) {
 	}
 }
 
-func TestEffectiveWithRespeitaPerfilSalvo(t *testing.T) {
+func TestEffectiveWithHonorsSavedProfile(t *testing.T) {
 	if got := EffectiveWith(Epson, "PCL", "RICOH", "", ""); got != Epson {
-		t.Fatalf("perfil escolhido pelo operador deve vencer a detecção: %q", got)
+		t.Fatalf("operator-chosen profile must beat detection: %q", got)
 	}
 	if got := EffectiveWith("", "PCL", "EPSON", "", ""); got != PCL {
-		t.Fatalf("o que a impressora declara deve vencer o fabricante: %q", got)
+		t.Fatalf("what the printer declares must beat the manufacturer: %q", got)
 	}
 }

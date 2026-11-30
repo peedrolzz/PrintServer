@@ -60,18 +60,19 @@ type Printer struct {
 	Manufacturer string `json:"manufacturer,omitempty"`
 	Model        string `json:"model,omitempty"`
 	USBID        string `json:"usb_id,omitempty"`
-	// Commands é o campo CMD do ID IEEE 1284 da impressora (ex.: "PDL,PCL,PJL").
-	// Diz que linguagens ela aceita de verdade e guia a escolha do perfil.
+	// Commands is the CMD field of the printer's IEEE 1284 ID (e.g.
+	// "PDL,PCL,PJL"). It says which languages the printer really accepts and
+	// guides the profile choice.
 	Commands     string `json:"commands,omitempty"`
 	SerialNumber string `json:"serial_number"`
 	DevicePath   string `json:"device_path"`
 	TCPPort      int    `json:"tcp_port"`
 	Enabled      bool   `json:"enabled"`
-	// Profile é o filtro usado pelo CUPS. Vazio significa escolha automática.
+	// Profile is the filter CUPS uses. Empty means automatic choice.
 	Profile string `json:"profile,omitempty"`
 }
 
-// QueueName é o nome da fila CUPS dessa impressora na Pi.
+// QueueName is the name of this printer's CUPS queue on the Pi.
 func (p Printer) QueueName() string {
 	return printprofile.QueueName(p.SerialNumber)
 }

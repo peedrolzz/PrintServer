@@ -54,47 +54,47 @@ func testApp(t *testing.T) *app {
 func TestSendTestJobWaitsForConfirmation(t *testing.T) {
 	port, received := fakeBridge(t, bridgeack.OK, "")
 	a := testApp(t)
-	p := config.Printer{Name: "Impressora de teste", TCPPort: port, Enabled: true}
+	p := config.Printer{Name: "Test printer", TCPPort: port, Enabled: true}
 
 	if err := a.sendTestJob(p); err != nil {
-		t.Fatalf("teste de impressão falhou: %v", err)
+		t.Fatalf("test print failed: %v", err)
 	}
 	data := <-received
 	if len(data) == 0 {
-		t.Fatal("bridge não recebeu dados")
+		t.Fatal("bridge received no data")
 	}
 	if !bytes.Contains(data, []byte{0x0C, 0x1B, 'E'}) {
-		t.Error("payload não ejeta a página (form feed + reset PCL)")
+		t.Error("payload does not eject the page (form feed + reset PCL)")
 	}
 	if bytes.Contains(data, []byte{0x1D, 'V', 0x00}) {
-		t.Error("payload ainda usa comando de gaveta ESC/POS")
+		t.Error("payload still uses the ESC/POS drawer command")
 	}
 }
 
 func TestSendTestJobReportsBridgeFailure(t *testing.T) {
 	port, _ := fakeBridge(t, bridgeack.Failure, "write /dev/usb/lp0: input/output error")
 	a := testApp(t)
-	p := config.Printer{Name: "Impressora de teste", TCPPort: port, Enabled: true}
+	p := config.Printer{Name: "Test printer", TCPPort: port, Enabled: true}
 
 	err := a.sendTestJob(p)
 	if err == nil {
-		t.Fatal("bridge com falha deveria devolver erro ao painel")
+		t.Fatal("a failing bridge should return an error to the panel")
 	}
 	if !strings.Contains(err.Error(), "input/output error") {
-		t.Fatalf("detalhe do bridge não chegou ao painel: %v", err)
+		t.Fatalf("bridge detail did not reach the panel: %v", err)
 	}
 }
 
 func TestBridgeErrorMessage(t *testing.T) {
 	tests := map[byte]string{
-		bridgeack.NoDevice:   "dispositivo USB",
-		bridgeack.Permission: "permissão",
-		bridgeack.QueueFull:  "ocupada",
-		bridgeack.Timeout:    "tempo",
+		bridgeack.NoDevice:   "USB device",
+		bridgeack.Permission: "permission",
+		bridgeack.QueueFull:  "busy",
+		bridgeack.Timeout:    "time",
 	}
 	for code, want := range tests {
 		if got := bridgeack.Message(code); !strings.Contains(got, want) {
-			t.Errorf("código %d: mensagem %q não contém %q", code, got, want)
+			t.Errorf("code %d: message %q does not contain %q", code, got, want)
 		}
 	}
 }

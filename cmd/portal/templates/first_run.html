@@ -1,17 +1,17 @@
 {{define "content"}}
-<h1>Escolha uma senha</h1>
-<p>Senha atual <span class="mono">printserver</span>. Mínimo de 8 caracteres.</p>
+<h1>Choose a password</h1>
+<p>Current password is <span class="mono">printserver</span>. Minimum 8 characters.</p>
 {{if .Error}}<div class="msg err">{{.Error}}</div>{{end}}
 <form method="post" action="/first-run" autocomplete="off">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <div class="field">
-    <label for="new">Senha nova</label>
+    <label for="new">New password</label>
     <input id="new" name="new" type="password" required minlength="8" autofocus autocomplete="new-password">
   </div>
   <div class="field">
-    <label for="confirm">Repetir senha nova</label>
+    <label for="confirm">Repeat new password</label>
     <input id="confirm" name="confirm" type="password" required minlength="8" autocomplete="new-password">
   </div>
-  <button class="btn primary" type="submit">Salvar</button>
+  <button class="btn primary" type="submit">Save</button>
 </form>
 {{end}}

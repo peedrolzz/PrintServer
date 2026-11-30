@@ -1,6 +1,7 @@
-// Package bridgeack define a conversa curta entre o bridge e o painel.
-// O bridge envia um byte após gravar no USB e o painel transforma esse byte
-// em uma frase que o operador entende, sem precisar de log dentro da Pi.
+// Package bridgeack defines the short exchange between the bridge and the
+// panel. The bridge sends one byte after writing to USB and the panel turns
+// that byte into a sentence the operator understands, so nobody has to read
+// logs on the Pi.
 package bridgeack
 
 import (
@@ -21,7 +22,7 @@ const (
 	Denied
 )
 
-// FromError transforma o erro da escrita USB em um código conhecido pelo painel.
+// FromError maps a USB write error to a code the panel knows.
 func FromError(err error) byte {
 	switch {
 	case err == nil:
@@ -41,20 +42,21 @@ func FromError(err error) byte {
 	}
 }
 
-// Message devolve o texto curto mostrado na tela de teste.
+// Message returns the short text shown on the test print page.
 func Message(code byte) string {
 	switch code {
 	case QueueFull:
-		return "a impressora está ocupada, tente de novo"
+		return "the printer is busy, try again"
 	case NoDevice:
-		return "o dispositivo USB da impressora não foi encontrado"
+		return "the printer USB device was not found"
 	case Timeout:
-		return "a impressora não respondeu a tempo"
+		return "the printer did not respond in time"
 	case Permission:
-		return "sem permissão no arquivo da impressora"
+		return "no permission on the printer file"
 	case Denied:
-		return "acesso ao USB bloqueado pelo serviço"
+		return "USB access blocked by the service"
 	default:
-		return "a impressora não confirmou o trabalho"
+		return "the printer did not confirm the job"
+
 	}
 }

@@ -1,19 +1,20 @@
 #!/bin/sh
-# printserver-fitpdf - PDF para PDF pronto para a impressora (substitui o pdftopdf).
+# printserver-fitpdf - PDF to printer-ready PDF (replaces pdftopdf).
 #
-# Filtro do CUPS: job-id user title copies options [file]
+# CUPS filter: job-id user title copies options [file]
 #
-# Faz o mesmo trabalho do pdftopdf (copias, intervalo de paginas, orientacao,
-# varias paginas por folha), com uma diferenca: sem escolha explicita do
-# usuario, o documento e reduzido para caber na area imprimivel do PPD.
+# Does the same work as pdftopdf (copies, page range, orientation, several
+# pages per sheet), with one difference: without an explicit user choice, the
+# document is scaled down to fit the printable area of the PPD.
 #
-# Por que: o pdftopdf do cups-filters so ajusta quando recebe "print-scaling=fit".
-# Ele nao ajusta com "auto" (o padrao do IPP, que muitos clientes mandam) nem
-# quando o cliente nao manda nada. Sem ajuste, o que estiver perto da borda cai
-# na zona que a impressora nao consegue imprimir e a moldura de uma pagina
-# cheia sai cortada. Medido numa Ricoh SP 310: o limite fisico de baixo e ~5,5 mm.
+# Why: the cups-filters pdftopdf only scales when it receives
+# "print-scaling=fit". It does not scale with "auto" (the IPP default, which
+# many clients send) or when the client sends nothing. Without scaling,
+# anything near the edge falls in the zone the printer cannot print, and the
+# border of a full page comes out cut off. Measured on a Ricoh SP 310: the
+# physical bottom limit is about 5.5 mm.
 #
-# "print-scaling=none" e "print-scaling=fill" continuam sendo respeitados.
+# "print-scaling=none" and "print-scaling=fill" are still respected.
 
 echo "DEBUG: printserver-fitpdf argv[$#] = $@" >&2
 
@@ -27,7 +28,7 @@ case " $OPTS " in
     *" print-scaling=none "*|*" print-scaling=fill "*|\
     *" fit-to-page=false "*|*" fit-to-page=off "*|*" nofit-to-page "*|\
     *" fitplot=false "*|*" fitplot=off "*|*" nofitplot "*)
-        ;; # o usuario escolheu: nao mexer
+        ;; # the user chose explicitly: leave it alone
     *)
         OPTS="$OPTS print-scaling=fit"
         ;;

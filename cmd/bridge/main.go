@@ -28,26 +28,26 @@ const (
 	defaultTokenPath    = "/var/lib/printserver/credentials/bridge-token"
 	bridgeTokenModePath = "/etc/printserver/bridge-token-mode"
 	defaultBind         = "0.0.0.0"
-	// O WriteJob faz streaming direto para o dispositivo; um limite maior não
-	// aumenta o consumo de memória e permite documentos com imagens.
+	// WriteJob streams straight to the device, so a larger limit does not
+	// raise memory use and allows documents with images.
 	maxJob    = 64 << 20
 	maxJobCap = 256 << 20
-	// O CUPS pode levar alguns segundos compondo o PCL de um PDF grande.
-	// Dois minutos também cobrem escritas USB lentas sem travar a fila.
+	// CUPS can take a few seconds building the PCL for a large PDF. Two
+	// minutes also covers slow USB writes without blocking the queue.
 	jobTimeout       = 2 * time.Minute
 	handshakeTimeout = 5 * time.Second
-	// Um sistema de impressão pode enviar vários cupons em sequência. Dez por
-	// minuto derrubaria trabalhos reais, então o padrão é um por segundo.
+	// A point-of-sale system can send many receipts back to back. Ten per
+	// minute would drop real jobs, so the default is one per second.
 	maxPerIPPerMin    = 60
 	maxPerIPPerMinCap = 600
 	maxAckDetail      = 160
-	// Espera máxima na fila antes de responder que a impressora está ocupada.
+	// Longest wait in the queue before answering that the printer is busy.
 	queueWait = 2 * time.Minute
 )
 
-// bridgeTokenModeEnabled é verdadeiro somente quando o operador ativou
-// explicitamente o modo protegido. Sem esse arquivo a impressão é aberta a
-// qualquer máquina da rede, como uma impressora comum na porta 9100.
+// bridgeTokenModeEnabled is true only when the operator explicitly enabled
+// protected mode. Without the marker file, printing is open to any machine on
+// the network, like a plain printer on port 9100.
 func bridgeTokenModeEnabled() bool {
 	return bridgeTokenModeFrom(bridgeTokenModePath)
 }
@@ -57,9 +57,9 @@ func bridgeTokenModeFrom(markerPath string) bool {
 	return err == nil
 }
 
-// loadBridgeAuth relê o marcador e o token. Usado no arranque e no SIGHUP
-// para que uma troca de modo no painel não deixe o bridge com a política
-// antiga até o próximo restart.
+// loadBridgeAuth rereads the marker and the token. It runs at startup and on
+// SIGHUP so a mode change in the panel does not leave the bridge on the old
+// policy until the next restart.
 func loadBridgeAuth(log *slog.Logger, tokenPath string) ([]byte, bool) {
 	requireToken := bridgeTokenModeEnabled()
 	if !requireToken {
@@ -153,8 +153,8 @@ func startListeners(log *slog.Logger, bind string, cfg *config.Printers, token [
 			slog.Int("port", pr.TCPPort),
 			logger.HashedSerial(pr.SerialNumber),
 		)
-		// Um lugar na fila: quem chega junto espera, nada é copiado para
-		// memória. O próprio WriteJob lê da conexão e escreve na USB.
+		// One slot: concurrent senders wait and nothing is buffered in memory.
+		// WriteJob itself reads from the connection and writes to USB.
 		slots := make(chan struct{}, 1)
 		go serve(log, ln, dev, slots, pr, token, requireToken, rl)
 	}
@@ -184,8 +184,9 @@ func handle(log *slog.Logger, conn net.Conn, dev *printer.Device, slots chan str
 		log.Warn("bridge: rate limit", logger.ClientCIDR(conn.RemoteAddr()))
 		return
 	}
-	// A fila CUPS mora na própria Pi e fala por 127.0.0.1. Ela não precisa
-	// do segredo: o token protege quem chega pela rede, não o serviço local.
+	// The CUPS queue lives on the Pi itself and connects over 127.0.0.1. It
+	// does not need the secret: the token protects network clients, not the
+	// local service.
 	needToken := requireToken && !isLoopbackAddr(conn.RemoteAddr())
 	if !needToken {
 		_ = conn.SetReadDeadline(time.Now().Add(jobTimeout))
@@ -215,15 +216,15 @@ func handle(log *slog.Logger, conn net.Conn, dev *printer.Device, slots chan str
 		msg = append(msg, []byte(strconv.Itoa(p.TCPPort))...)
 
 		if !auth.VerifyRawHMAC(token, msg, h[28:60]) {
-			// Nunca registrar o MAC recebido: com nonce/timestamp válidos ele
-			// pode ser reutilizado para replay dentro da janela de um minuto.
+			// Never log the received MAC: with a valid nonce and timestamp it
+			// could be replayed within the one-minute window.
 			log.Warn("bridge: bad mac", logger.ClientCIDR(conn.RemoteAddr()))
 			return
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(jobTimeout))
 	}
-	// A fila é este semaphore: só um trabalho por vez usa a USB. Enquanto
-	// espera, a conexão fica aberta e nenhum byte é copiado para memória.
+	// The queue is this semaphore: only one job at a time uses USB. While
+	// waiting, the connection stays open and no bytes are buffered in memory.
 	select {
 	case slots <- struct{}{}:
 		defer func() { <-slots }()
@@ -238,10 +239,10 @@ func handle(log *slog.Logger, conn net.Conn, dev *printer.Device, slots chan str
 	}
 
 	start := time.Now()
-	limite := maxJobFromEnv()
-	n, err := dev.WriteJob(conn, limite+1, jobTimeout)
-	if n > limite {
-		err = errors.New("trabalho maior que o limite")
+	limit := maxJobFromEnv()
+	n, err := dev.WriteJob(conn, limit+1, jobTimeout)
+	if n > limit {
+		err = errors.New("job larger than the limit")
 	}
 	ack := bridgeack.FromError(err)
 	if err != nil {
@@ -266,8 +267,8 @@ func handle(log *slog.Logger, conn net.Conn, dev *printer.Device, slots chan str
 			logger.ClientCIDR(conn.RemoteAddr()),
 		)
 	}
-	// Clientes comuns (porta 9100) não leem resposta: escrever bytes neles
-	// falha sem efeito. O painel, sim, usa esses bytes para dizer a verdade.
+	// Plain clients (port 9100) do not read a reply, so writing to them fails
+	// harmlessly. The panel does read these bytes to report the real outcome.
 	_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 	_, _ = conn.Write([]byte{ack})
 	if err != nil {
@@ -286,9 +287,9 @@ func envOr(k, def string) string {
 	return def
 }
 
-// maxPerIPPerMinFromEnv permite ajustar o limite sem mudar o código. Um valor
-// inválido volta ao padrão; um valor muito alto é limitado para não transformar
-// a porta de impressão em um canal livre de abuso.
+// maxPerIPPerMinFromEnv lets the limit be tuned without a code change. An
+// invalid value falls back to the default; a very high value is capped so the
+// print port does not become an open channel for abuse.
 func maxPerIPPerMinFromEnv() int {
 	n, err := strconv.Atoi(envOr("PRINTBRIDGE_MAX_PER_MIN", ""))
 	if err != nil || n <= 0 {
@@ -300,9 +301,9 @@ func maxPerIPPerMinFromEnv() int {
 	return n
 }
 
-// maxJobFromEnv permite ampliar ou reduzir o tamanho máximo de um trabalho
-// sem recompilar. O teto existe para evitar que uma única conexão ocupe a
-// impressora por tempo indefinido.
+// maxJobFromEnv lets the maximum job size be raised or lowered without
+// recompiling. The cap keeps a single connection from holding the printer
+// indefinitely.
 func maxJobFromEnv() int64 {
 	n, err := strconv.ParseInt(envOr("PRINTBRIDGE_MAX_JOB", ""), 10, 64)
 	if err != nil || n <= 0 {

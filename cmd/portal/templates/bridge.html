@@ -1,41 +1,41 @@
 {{define "content"}}
-<h1>Impressão</h1>
+<h1>Printing</h1>
 {{if .Message}}<div class="msg ok">{{.Message}}</div>{{end}}
 {{if .Error}}<div class="msg err">{{.Error}}</div>{{end}}
 
 <div class="choice">
   <div>
-    <strong>Aberta</strong>
-    <p>Qualquer máquina da rede imprime.</p>
+    <strong>Open</strong>
+    <p>Any machine on the network can print.</p>
   </div>
-  {{if .BridgeOpen}}<span class="badge ok">ativo</span>{{else}}
+  {{if .BridgeOpen}}<span class="badge ok">active</span>{{else}}
   <form method="post" action="/bridge">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <input type="hidden" name="mode" value="open">
-    <button class="btn primary" type="submit">Ativar</button>
+    <button class="btn primary" type="submit">Enable</button>
   </form>
   {{end}}
 </div>
 
 <div class="choice">
   <div>
-    <strong>Com token</strong>
-    <p>Só quem tiver o token imprime.</p>
-    <p class="hint">Ative só se o sistema que imprime souber enviar o token.</p>
+    <strong>Token required</strong>
+    <p>Only senders with the token can print.</p>
+    <p class="hint">Enable this only if the system that prints can send the token.</p>
   </div>
   {{if .BridgeOpen}}
-  <form method="post" action="/bridge" onsubmit="return confirm('Ativar impressão só para quem tiver o token?')">
+  <form method="post" action="/bridge" onsubmit="return confirm('Allow printing only for senders with the token?')">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <input type="hidden" name="mode" value="auth">
-    <button class="btn danger" type="submit">Ativar</button>
+    <button class="btn danger" type="submit">Enable</button>
   </form>
-  {{else}}<span class="badge warn">ativo</span>{{end}}
+  {{else}}<span class="badge warn">active</span>{{end}}
 </div>
 
-<h2>Driver da impressora</h2>
-<p>O PDF é convertido aqui na Pi. Se a impressora não responder, troque o driver.</p>
+<h2>Printer driver</h2>
+<p>The PDF is converted here on the Pi. If the printer does not respond, change the driver.</p>
 {{if not .Printers}}
-<p>Nenhuma impressora USB.</p>
+<p>No USB printer.</p>
 {{else}}
 <ul class="list">
   {{range .Printers}}
@@ -50,47 +50,47 @@
         <option value="{{.Name}}"{{if eq .Name $printer.Profile}} selected{{end}}>{{.Label}}</option>
         {{end}}
       </select>
-      <button class="btn" type="submit">Salvar</button>
+      <button class="btn" type="submit">Save</button>
     </form>
   </li>
   {{end}}
 </ul>
 {{end}}
 
-<h2>Aparecer na rede</h2>
-<p>Assim outros aparelhos encontram a impressora sozinhos.</p>
+<h2>Show on network</h2>
+<p>Other devices can then find the printer on their own.</p>
 {{if .DiscoveryOn}}
 <div class="choice">
   <div>
-    <strong>Ligado</strong>
-    <p>Padrão. A impressora aparece na rede.</p>
+    <strong>On</strong>
+    <p>Default. The printer shows up on the network.</p>
   </div>
   <form method="post" action="/discovery">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <input type="hidden" name="mode" value="off">
-    <button class="btn" type="submit">Desligar</button>
+    <button class="btn" type="submit">Turn off</button>
   </form>
 </div>
 {{else}}
 <div class="choice">
   <div>
-    <strong>Desligado</strong>
-    <p>Use só a configuração manual pelo endereço e porta 9100.</p>
+    <strong>Off</strong>
+    <p>Set up the printer manually with its address and port 9100.</p>
   </div>
   <form method="post" action="/discovery">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <input type="hidden" name="mode" value="on">
-    <button class="btn primary" type="submit">Ligar</button>
+    <button class="btn primary" type="submit">Turn on</button>
   </form>
 </div>
 {{end}}
 
 <h2>Token</h2>
 {{if .BridgeToken}}
-<p>Copie este valor para o sistema que imprime.</p>
+<p>Copy this value into the system that prints.</p>
 <div class="token-row">
   <input id="bridge-token" class="mono" type="text" value="{{.BridgeToken}}" readonly>
-  <button class="btn" type="button" id="copy-token">Copiar</button>
+  <button class="btn" type="button" id="copy-token">Copy</button>
 </div>
 <p class="hint" id="copy-status" aria-live="polite"></p>
 <script>
@@ -100,7 +100,7 @@
   var status=document.getElementById('copy-status');
   button.addEventListener('click',function(){
     function done(ok){
-      status.textContent=ok?'Token copiado.':'Selecione o valor e copie.';
+      status.textContent=ok?'Token copied.':'Select the value and copy it.';
       if(!ok){field.focus();field.select();}
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){
@@ -114,7 +114,7 @@
 })();
 </script>
 {{else}}
-<p class="msg err">Não foi possível ler o token.</p>
+<p class="msg err">Could not read the token.</p>
 {{end}}
 
 {{end}}

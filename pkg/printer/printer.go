@@ -31,9 +31,9 @@ var ErrNoDevice = errors.New("printer: device absent")
 
 var ErrTimeout = errors.New("printer: write timed out")
 
-// writerOnly esconde o método ReadFrom de *os.File. Sem isso, o io.Copy usa
-// splice(2) quando a origem é um socket TCP; splice não funciona com device
-// de caractere (usblp) e falha com "splice: invalid argument".
+// writerOnly hides the ReadFrom method of *os.File. Without it, io.Copy uses
+// splice(2) when the source is a TCP socket; splice does not work with a
+// character device (usblp) and fails with "splice: invalid argument".
 type writerOnly struct{ io.Writer }
 
 func copyJob(dst io.Writer, src io.Reader, max int64) (int64, error) {
@@ -59,8 +59,8 @@ func (d *Device) WriteJob(src io.Reader, max int64, deadline time.Duration) (int
 	}
 	defer fd.Close()
 
-	// Fechar o descritor a partir de outro goroutine desbloqueia um write(2)
-	// preso na USB e impede que a fila fique travada para sempre.
+	// Closing the descriptor from another goroutine unblocks a write(2) stuck
+	// on USB and keeps the queue from hanging forever.
 	var timedOut atomic.Bool
 	timer := time.AfterFunc(deadline, func() {
 		timedOut.Store(true)

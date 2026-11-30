@@ -16,8 +16,8 @@ TARGETS := bridge portal discover helper tool
 BIN_DIR := dist/bin/arm64
 PKG_DIR := dist/pkg
 
-# Sem estas dependências o make reaproveita binários antigos mesmo depois de
-# mudar o código ou os templates embutidos no portal.
+# Without these dependencies make reuses old binaries even after the code or
+# the templates embedded in the portal change.
 GO_SOURCES := $(shell find cmd pkg internal -type f -name '*.go')
 TEMPLATE_SOURCES := $(shell find cmd/portal/templates -type f -name '*.html')
 
@@ -61,7 +61,7 @@ deb: all
 	install -m 0755 $(BIN_DIR)/printserver-helper   $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/bin/
 	install -m 0755 $(BIN_DIR)/printserver-tool     $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/bin/
 	install -m 0755 scripts/printserver-firstboot              $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/local/sbin/
-	# seal-image é ferramenta da estação de imagem: nunca vai para a Pi de campo.
+	# seal-image is an image-station tool: it never goes to a field Pi.
 	install -m 0755 scripts/printserver-apply-network-config   $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/local/sbin/
 	install -m 0755 scripts/printserver-update-issue           $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/local/sbin/
 	install -m 0755 scripts/printserver-set-mode               $(PKG_DIR)/printserver_$(VERSION)_arm64/usr/local/sbin/
@@ -93,12 +93,12 @@ deb: all
 	install -m 0644 udev/90-printserver.rules                  $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/udev/rules.d/
 	install -m 0755 scripts/deb-postinst $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/postinst
 	install -m 0755 scripts/deb-postrm   $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/postrm
-	# printers.json é estado da máquina (impressoras e portas), não configuração:
-	# o pacote não o entrega. O postinst cria um vazio só se ainda não existir,
-	# assim um upgrade nunca pergunta nem sobrescreve nada.
+	# printers.json is machine state (printers and ports), not configuration:
+	# the package does not ship it. The postinst creates an empty one only if none exists,
+	# so an upgrade never prompts or overwrites anything.
 	install -m 0644 config/nftables.conf $(PKG_DIR)/printserver_$(VERSION)_arm64/etc/printserver/nftables.conf
-	# As regras locais de firewall são configuradas na Pi. Sem conffiles o dpkg
-	# as sobrescreve em cada upgrade.
+	# Local firewall rules are configured on the Pi. Without conffiles dpkg
+	# overwrites them on every upgrade.
 	printf '/etc/printserver/nftables.conf\n' > $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/conffiles
 	# NOTE: firstboot.flag is created by the postinst only on FRESH installs,
 	# not on upgrades, so cloned SDs still boot with per-device credentials
@@ -111,8 +111,8 @@ deb: all
 	echo "Maintainer: PrintServer <printserver@example.org>" >> $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/control
 	echo "Depends: systemd, network-manager, hostapd, dnsmasq, avahi-daemon, openssl, rfkill, iproute2, iw, cups, cups-filters, ghostscript, printer-driver-sag-gdi" >> $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/control
 	echo "Description: PrintServer, provisional USB print service for Raspberry Pi 3" >> $(PKG_DIR)/printserver_$(VERSION)_arm64/DEBIAN/control
-	# Pastas sempre 0755: o CUPS recusa filtros em diretorio gravavel por grupo,
-	# e o umask de quem compila nao pode vazar para o pacote.
+	# Directories are always 0755: CUPS refuses filters in a group-writable
+	# directory, and the builder's umask must not leak into the package.
 	find $(PKG_DIR)/printserver_$(VERSION)_arm64 -type d -exec chmod 0755 {} +
 	dpkg-deb --build --root-owner-group $(PKG_DIR)/printserver_$(VERSION)_arm64
 
@@ -129,9 +129,10 @@ lint:
 ci-scan:
 	@echo "== CI image security scan =="
 	@! grep -rE 'NOPASSWD:\s*ALL' systemd udev scripts | grep -vE '^[^:]+:\s*#|audit\.sh:|"[^"]*NOPASSWD' || (echo 'sudo NOPASSWD ALL found'; exit 1)
-	@! find . -name '.codex' -o -name '.cursor' -o -name '.claude' -o -name '.bash_history' -o -name '*.backup*' -o -name '*.bak' | grep -q . || (echo 'developer artefact found'; exit 1)
+	@! find . \( -path ./.git -o -path ./dist \) -prune -o \( -name '.bash_history' -o -name '*.backup*' -o -name '*.bak' \) -print | grep -q . || (echo 'stray file found'; exit 1)
+	@! find . -mindepth 1 -maxdepth 1 -name '.*' ! -name .git ! -name .gitignore ! -name .github ! -name .interface-design | grep -q . || (echo 'unexpected hidden folder found'; exit 1)
 	@! grep -rE 'AGENT_TOKEN\s*=\s*"[^"]+"' . 2>/dev/null | grep -v _test.go | grep -q . || (echo 'hardcoded token'; exit 1)
-	@! grep -q 'DeviceAllow=char-[0-9]' systemd/printserver-bridge.service || (echo 'DeviceAllow numerico nao resolve no systemd'; exit 1)
+	@! grep -q 'DeviceAllow=char-[0-9]' systemd/printserver-bridge.service || (echo 'numeric DeviceAllow does not resolve in systemd'; exit 1)
 	@echo "ci-scan ok"
 
 .PHONY: clean

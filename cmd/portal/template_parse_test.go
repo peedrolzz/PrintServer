@@ -46,12 +46,12 @@ func TestBaseHasPrinterIcon(t *testing.T) {
 	}
 	s := string(b)
 	if !strings.Contains(s, `rel="icon" type="image/svg+xml" href="data:image/svg+xml,`) {
-		t.Error("favicon SVG ausente no <head>")
+		t.Error("SVG favicon missing from <head>")
 	}
 	if strings.Contains(s, `href="data:,"`) {
-		t.Error("favicon vazio ainda presente")
+		t.Error("empty favicon still present")
 	}
 	if !strings.Contains(s, `class="logo"`) {
-		t.Error("logo ausente no cabeçalho")
+		t.Error("logo missing from the header")
 	}
 }

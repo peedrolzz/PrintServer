@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Liga ou desliga o anúncio automático da impressora na rede.
-# Sem o marcador a descoberta fica ligada, que é o padrão.
+# Turns the automatic printer announcement on the network on or off.
+# Without the marker, discovery is on, which is the default.
 set -euo pipefail
 umask 0077
 
@@ -20,5 +20,6 @@ case "${1:-}" in
         ;;
 esac
 
-# Reescreve ou remove o arquivo do avahi conforme o novo estado.
+# Re-run discovery. It calls cups-sync, which turns queue sharing on or off
+# to match the marker.
 /usr/bin/printserver-discover --no-restart >/dev/null 2>&1 || true

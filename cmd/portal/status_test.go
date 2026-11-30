@@ -8,11 +8,11 @@ func TestStatusSummary(t *testing.T) {
 		ip, printer, internet bool
 		label, detail, level  string
 	}{
-		{"pronto", true, true, true, "Pronto", "", "ok"},
-		{"sem internet", true, true, false, "Pronto", "Sem internet. A impressão local continua funcionando.", "warn"},
-		{"sem impressora", true, false, true, "Sem impressora", "Ligue uma impressora USB e use Reconhecer USB.", "warn"},
-		{"sem rede", false, true, true, "Sem rede", "Ligue o cabo ou configure o WiFi.", "err"},
-		{"sem nada", false, false, false, "Sem rede nem impressora", "Ligue o cabo ou configure o WiFi e conecte uma impressora USB.", "err"},
+		{"ready", true, true, true, "Ready", "", "ok"},
+		{"no internet", true, true, false, "Ready", "No internet. Local printing still works.", "warn"},
+		{"no printer", true, false, true, "No printer", "Connect a USB printer and use Detect USB.", "warn"},
+		{"no network", false, true, true, "No network", "Plug in the cable or set up Wi-Fi.", "err"},
+		{"nothing", false, false, false, "No network or printer", "Plug in the cable or set up Wi-Fi, and connect a USB printer.", "err"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			label, detail, level := statusSummary(tc.ip, tc.printer, tc.internet)

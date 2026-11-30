@@ -72,8 +72,8 @@ func TestLimiterDropsIdleKeys(t *testing.T) {
 	l := NewLimiter(20*time.Millisecond, 1)
 	l.Allow("idle")
 	time.Sleep(40 * time.Millisecond)
-	// Nova chamada com a mesma chave: ocorrências antigas fora da janela
-	// não podem ficar no mapa para sempre.
+	// A new call with the same key: old hits outside the window must not stay
+	// in the map forever.
 	l.Allow("idle")
 	l.mu.Lock()
 	stored := len(l.hits["idle"])

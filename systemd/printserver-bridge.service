@@ -17,11 +17,11 @@ RestartSec=3
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=no
-# Sem filtro de device cgroup. O allow-list por grupo ou major não resolve
-# de forma confiável quando o módulo usblp carrega depois do start, e um
-# DevicePolicy=closed com lista vazia derruba a impressão. O acesso ao
-# dispositivo continua restrito pela regra udev (root:lp, 0660) e pelo grupo
-# do serviço; o restante do hardening permanece ativo.
+# No device cgroup filter. An allow-list by group or major does not work
+# reliably when the usblp module loads after the service starts, and
+# DevicePolicy=closed with an empty list breaks printing. Device access
+# stays restricted by the udev rule (root:lp, 0660) and the service group;
+# the rest of the hardening stays active.
 ProtectSystem=strict
 ReadWritePaths=/var/lib/printserver /run/printserver
 ProtectHome=yes

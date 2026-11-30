@@ -75,9 +75,9 @@ func (m *Manager) Verify(r *http.Request) error {
 	return nil
 }
 
-// RotateKey invalida todos os cookies já emitidos. Usar no logout e na
-// troca de senha: apagar apenas o cookie do navegador não revoga uma cópia
-// que tenha sido roubada.
+// RotateKey invalidates every cookie already issued. Use it on logout and on
+// password change: deleting the cookie in the browser does not revoke a copy
+// that was stolen.
 func (m *Manager) RotateKey() error {
 	key := make([]byte, len(m.key))
 	if _, err := rand.Read(key); err != nil {

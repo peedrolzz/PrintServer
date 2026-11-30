@@ -18,19 +18,19 @@ import (
 func TestBridgeTokenModeFrom(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "bridge-token-mode")
 	if bridgeTokenModeFrom(marker) {
-		t.Fatal("sem marcador o bridge deve aceitar qualquer cliente")
+		t.Fatal("without the marker the bridge must accept any client")
 	}
 	if err := os.WriteFile(marker, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if !bridgeTokenModeFrom(marker) {
-		t.Fatal("com marcador o bridge deve exigir o token")
+		t.Fatal("with the marker the bridge must require the token")
 	}
 }
 
-// Um sistema comum só abre a porta 9100 e escreve o trabalho. Este teste
-// percorre exatamente esse caminho, sem handshake, até o arquivo USB.
-func TestHandleModoAbertoEncaminhaJob(t *testing.T) {
+// A plain client just opens port 9100 and writes the job. This test follows
+// exactly that path, with no handshake, down to the USB file.
+func TestHandleOpenModeForwardsJob(t *testing.T) {
 	devPath := filepath.Join(t.TempDir(), "lp0")
 	if err := os.WriteFile(devPath, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestHandleModoAbertoEncaminhaJob(t *testing.T) {
 	defer ln.Close()
 
 	p := config.Printer{
-		Name:         "Impressora de teste",
+		Name:         "Test printer",
 		SerialNumber: "SN1",
 		TCPPort:      9100,
 		Enabled:      true,
@@ -69,7 +69,7 @@ func TestHandleModoAbertoEncaminhaJob(t *testing.T) {
 	}
 	defer client.Close()
 
-	job := []byte("\x1bE*** Cupom de teste ***\nTotal: 10,00\n\n\x0c\x1bE")
+	job := []byte("\x1bE*** Test receipt ***\nTotal: 10,00\n\n\x0c\x1bE")
 	if _, err := client.Write(job); err != nil {
 		t.Fatal(err)
 	}
@@ -80,16 +80,16 @@ func TestHandleModoAbertoEncaminhaJob(t *testing.T) {
 	_ = client.SetReadDeadline(time.Now().Add(5 * time.Second))
 	var ack [1]byte
 	if _, err := io.ReadFull(client, ack[:]); err != nil {
-		t.Fatalf("sem confirmação do bridge: %v", err)
+		t.Fatalf("no acknowledgement from the bridge: %v", err)
 	}
 	if ack[0] != bridgeack.OK {
-		t.Fatalf("confirmação = %d, esperado %d", ack[0], bridgeack.OK)
+		t.Fatalf("ack = %d, want %d", ack[0], bridgeack.OK)
 	}
 
 	select {
 	case <-served:
 	case <-time.After(5 * time.Second):
-		t.Fatal("handle não terminou")
+		t.Fatal("handle did not finish")
 	}
 
 	got, err := os.ReadFile(devPath)
@@ -97,49 +97,49 @@ func TestHandleModoAbertoEncaminhaJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(got) != string(job) {
-		t.Fatalf("bytes no USB = %q, esperado %q", got, job)
+		t.Fatalf("USB bytes = %q, want %q", got, job)
 	}
 }
 
 func TestMaxPerIPPerMinFromEnv(t *testing.T) {
 	t.Setenv("PRINTBRIDGE_MAX_PER_MIN", "120")
 	if got := maxPerIPPerMinFromEnv(); got != 120 {
-		t.Fatalf("limite = %d, esperado 120", got)
+		t.Fatalf("limit = %d, want 120", got)
 	}
 
 	t.Setenv("PRINTBRIDGE_MAX_PER_MIN", "999999")
 	if got := maxPerIPPerMinFromEnv(); got != maxPerIPPerMinCap {
-		t.Fatalf("limite não foi limitado: %d", got)
+		t.Fatalf("limit was not capped: %d", got)
 	}
 
 	t.Setenv("PRINTBRIDGE_MAX_PER_MIN", "invalid")
 	if got := maxPerIPPerMinFromEnv(); got != maxPerIPPerMin {
-		t.Fatalf("valor inválido deveria usar o padrão, got %d", got)
+		t.Fatalf("invalid value should use the default, got %d", got)
 	}
 }
 
 func TestMaxJobFromEnv(t *testing.T) {
 	t.Setenv("PRINTBRIDGE_MAX_JOB", "1048576")
 	if got := maxJobFromEnv(); got != 1048576 {
-		t.Fatalf("limite = %d, esperado 1048576", got)
+		t.Fatalf("limit = %d, want 1048576", got)
 	}
 
 	t.Setenv("PRINTBRIDGE_MAX_JOB", "9999999999")
 	if got := maxJobFromEnv(); got != maxJobCap {
-		t.Fatalf("limite não foi limitado: %d", got)
+		t.Fatalf("limit was not capped: %d", got)
 	}
 
 	t.Setenv("PRINTBRIDGE_MAX_JOB", "invalid")
 	if got := maxJobFromEnv(); got != maxJob {
-		t.Fatalf("valor inválido deveria usar o padrão, got %d", got)
+		t.Fatalf("invalid value should use the default, got %d", got)
 	}
 }
 
 func TestIsLoopbackAddr(t *testing.T) {
 	if !isLoopbackAddr(&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 9100}) {
-		t.Fatal("127.0.0.1 deve ser loopback")
+		t.Fatal("127.0.0.1 must be loopback")
 	}
 	if isLoopbackAddr(&net.TCPAddr{IP: net.ParseIP("172.16.113.81"), Port: 9100}) {
-		t.Fatal("IP da rede não pode ser loopback")
+		t.Fatal("a network IP must not be loopback")
 	}
 }
